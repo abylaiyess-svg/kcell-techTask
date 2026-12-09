@@ -1,12 +1,12 @@
 """Отрисовка интерфейса: чат с карточкой заявки и раздел для специалиста (вызывается из app.py)."""
 
 from datetime import datetime
-from html import escape
 
 import pandas as pd
 import streamlit as st
 
 from helpdesk.schemas import TicketCard
+from helpdesk.security import safe_text
 
 # Единые цвета приоритета для всего приложения.
 PRIORITY_COLORS = {"Critical": "#C62828", "High": "#E07A00", "Medium": "#B8860B", "Low": "#2E7D32"}
@@ -14,6 +14,7 @@ PRIORITY_NAMES = {"Critical": "Критический", "High": "Высокий"
 MODE_LABELS = {"json_schema": "строгая JSON-схема", "json_object": "JSON-режим"}
 HISTORY_LIMIT = 20
 ASSISTANT_AVATAR = ":material/support_agent:"
+INJECTION_NOTE = "Инструкции из текста обращения проигнорированы: оценена только описанная проблема"
 
 # Префиксы шагов рекомендаций (см. правила в prompts.py), включая переводы.
 USER_PREFIXES = ("Пользователю:", "User:", "Пайдаланушыға:")
@@ -148,21 +149,35 @@ def render_hero() -> None:
 
 
 def render_user_message(text: str) -> None:
-    st.markdown(f'<div class="hd-urow"><div class="hd-umsg">{escape(text)}</div></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="hd-urow"><div class="hd-umsg">{safe_text(text)}</div></div>', unsafe_allow_html=True)
 
 
 def _chip(text: str, color: str, background: str) -> str:
-    return f'<span class="hd-chip" style="color:{color};background:{background}">{escape(text)}</span>'
+    return f'<span class="hd-chip" style="color:{color};background:{background}">{safe_text(text)}</span>'
+
+
+def _html_list(items: list[str], ordered: bool = False) -> str:
+    tag = "ol" if ordered else "ul"
+    return f"<{tag}>" + "".join(f"<li>{safe_text(item)}</li>" for item in items) + f"</{tag}>"
 
 
 def _steps(title: str, steps: list[str]) -> None:
-    st.markdown(f'<div class="hd-steps">{title}</div>', unsafe_allow_html=True)
-    st.markdown("\n".join(f"- {step}" for step in steps))
+    st.markdown(f'<div class="hd-steps">{title}</div>{_html_list(steps)}', unsafe_allow_html=True)
+
+
+def _safe_markdown(text: str) -> None:
+    st.markdown(safe_text(text), unsafe_allow_html=True)
 
 
 def render_card_message(card: TicketCard, key: str, awaiting_answer: bool) -> None:
     """Ответ ассистента: карточка заявки внутри пузыря чата."""
     with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
+        if card.masked_data:
+            st.warning(
+                "Из обращения скрыты данные: " + ", ".join(card.masked_data) + ". Они не переданы в анализ "
+                "и не сохранены. Не указывайте пароли в обращениях: поддержке они не нужны",
+                icon=":material/shield:",
+            )
         with st.container(key=f"card_{key}"):
             level = card.priority.value
             color = PRIORITY_COLORS[level]
@@ -174,10 +189,13 @@ def render_card_message(card: TicketCard, key: str, awaiting_answer: bool) -> No
                 chips.append(_chip("предварительно", "#64748B", "#F1F5F9"))
             if card.clarifications:
                 chips.append(_chip("с учётом ваших ответов", "#2E7D32", "#EBFBEE"))
+            if card.injection_suspected:
+                chips.append(_chip("попытка повлиять на результат", "#C62828", "#FDECEC"))
             st.markdown(
                 "".join(chips)
-                + f'<div class="hd-summary">{escape(card.summary)}</div>'
-                + f'<div class="hd-route">Передаю в службу: <b>{escape(card.assignment_group)}</b></div>',
+                + f'<div class="hd-summary">{safe_text(card.summary)}</div>'
+                + f'<div class="hd-route">Передаю в службу: <b>{safe_text(card.assignment_group)}</b></div>'
+                + (f'<div class="hd-route">{INJECTION_NOTE}</div>' if card.injection_suspected else ""),
                 unsafe_allow_html=True,
             )
 
@@ -190,28 +208,28 @@ def render_card_message(card: TicketCard, key: str, awaiting_answer: bool) -> No
             if card.needs_clarification:
                 with st.container(key=f"ask_{key}"):
                     st.markdown("**Чтобы помочь точнее, ответьте, пожалуйста:**")
-                    st.markdown("\n".join(f"{i}. {q}" for i, q in enumerate(card.clarifying_questions, 1)))
+                    st.markdown(_html_list(card.clarifying_questions, ordered=True), unsafe_allow_html=True)
                     if awaiting_answer:
                         st.caption("Напишите ответ в поле внизу — я обновлю заявку")
 
             with st.expander("Почему такой приоритет"):
-                st.write(card.priority_reason)
+                _safe_markdown(card.priority_reason)
 
 
 def render_note(text: str) -> None:
     with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
-        st.markdown(text)
+        _safe_markdown(text)
 
 
 def render_error_message(detail: str) -> None:
     with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
         st.markdown("Не получилось разобрать обращение. Попробуйте отправить его ещё раз через минуту")
         with st.expander("Подробности для администратора"):
-            st.caption(detail)
+            st.caption(safe_text(detail), unsafe_allow_html=True)
 
 
 def render_typing(text: str) -> None:
-    st.html(f'<div class="hd-typing"><span><i></i><i></i><i></i></span>{escape(text)}</div>')
+    st.html(f'<div class="hd-typing"><span><i></i><i></i><i></i></span>{safe_text(text)}</div>')
 
 
 # ---------- Раздел «Для специалиста» ----------
@@ -242,22 +260,24 @@ def _clear_history() -> None:
 def render_ticket_details(card: TicketCard) -> None:
     level = card.priority.value
     st.markdown(
-        f"**{card.summary}**  \n"
+        f"<b>{safe_text(card.summary)}</b><br>"
         f'<span style="color:{PRIORITY_COLORS[level]};font-weight:700">{level}</span> · '
-        f"{escape(card.category.value)} · {card.type.value} · {escape(card.assignment_group)}",
+        f"{safe_text(card.category.value)} · {safe_text(card.type.value)} · {safe_text(card.assignment_group)}",
         unsafe_allow_html=True,
     )
     tab_reason, tab_tech, tab_json = st.tabs(["Обоснование", "Технические детали", "JSON"])
     with tab_reason:
+        if card.injection_suspected:
+            st.info(INJECTION_NOTE, icon=":material/gpp_maybe:")
         st.markdown("**Почему такой приоритет**")
-        st.write(card.priority_reason)
+        _safe_markdown(card.priority_reason)
         st.markdown("**Признаки в тексте**")
-        st.write(card.reasoning)
-        st.markdown("**Исходный текст**")
-        st.text(card.original_text)
+        _safe_markdown(card.reasoning)
+        st.markdown("**Исходный текст** (секреты и персональные данные скрыты)")
+        st.text(safe_text(card.original_text, plain=True))
         if card.clarifications:
             st.markdown("**Уточнения пользователя**")
-            st.text(card.clarifications)
+            st.text(safe_text(card.clarifications, plain=True))
     with tab_tech:
         details = [
             ("Модель", card.model),
@@ -267,7 +287,12 @@ def render_ticket_details(card: TicketCard) -> None:
             ("Уверенность", f"{card.confidence:.0%}"),
             ("Создана", format_time(card.created_at)),
             ("Статус", card.status),
+            ("Попытка повлиять на результат", "да" if card.injection_suspected else "нет"),
+            ("Скрытые данные", ", ".join(card.masked_data) or "нет"),
         ]
+        if card.security_flags:
+            details.append(("Сработавшие проверки ответа", ", ".join(card.security_flags)))
+        details = [(name, safe_text(value, plain=True)) for name, value in details]
         st.table(pd.DataFrame(details, columns=["Параметр", "Значение"]), hide_index=True, hide_header=True)
     with tab_json:
         card_json = card.model_dump_json(indent=2)
@@ -290,7 +315,7 @@ def render_history() -> None:
         [
             {
                 "Время": format_time(entry["card"].created_at),
-                "Суть": entry["card"].summary,
+                "Суть": safe_text(entry["card"].summary, plain=True),
                 "Категория": entry["card"].category.value,
                 "Приоритет": entry["card"].priority.value,
                 "Уточнения": "нужны" if entry["card"].needs_clarification else "нет",
@@ -335,9 +360,9 @@ def render_test_results(results: list[dict]) -> None:
         rows.append(
             {
                 "№": case["id"],
-                "Текст": case["text"],
+                "Текст": safe_text(case["text"], plain=True),
                 "Ожидаемая категория": case["expected"],
-                "Полученная категория": card.category.value if card else f"ошибка: {row['error']}",
+                "Полученная категория": card.category.value if card else safe_text(f"ошибка: {row['error']}", plain=True),
                 "Совпадение": "✅" if row["match"] else "❌",
                 "Приоритет": card.priority.value if card else "—",
                 "Уточнения": ("да" if card.needs_clarification else "нет") if card else "—",

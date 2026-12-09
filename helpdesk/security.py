@@ -423,3 +423,37 @@ def enforce_output_policy(analysis, violations: list[str]):
         for index, question in enumerate(analysis.clarifying_questions)
     ]
     return analysis.model_copy(update=update)
+
+
+# ---------- 6. Безопасное отображение ----------
+
+# Символы разметки markdown (и $ — формулы в Streamlit), а также «:», «@» — чтобы не срабатывали
+# автоссылки. Заменяются числовыми HTML-сущностями: и в markdown, и в HTML они видны как обычные символы.
+_MARKDOWN_CHARS = set("\\`*_{}[]()#+-!|~$:@")
+
+
+def safe_text(value, plain: bool = False) -> str:
+    """Единственная функция вывода текста модели и пользователя в интерфейс.
+
+    plain=False — для st.markdown(..., unsafe_allow_html=True) и собственной HTML-разметки:
+    HTML экранируется, символы markdown заменяются сущностями, переносы строк — <br>
+    (пустая строка внутри HTML-блока иначе включила бы разбор markdown). Ссылки, картинки
+    и теги не отрисовываются.
+    plain=True — для таблиц, st.text и st.code, которые не разбирают разметку: только убираются
+    управляющие и невидимые символы.
+    """
+    text = strip_hidden("" if value is None else str(value))
+    if plain:
+        return text
+    out = []
+    for char in text:
+        if char in "&<>\"'":
+            out.append({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;"}[char])
+        elif char in _MARKDOWN_CHARS:
+            out.append(f"&#{ord(char)};")
+        elif char == "\n":
+            out.append("<br>")
+        else:
+            out.append(char)
+    # «www.» без двоеточия тоже превращается в автоссылку: ломаем точку.
+    return re.sub(r"(?i)\b(www)\.", r"\1&#46;", "".join(out))

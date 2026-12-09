@@ -384,3 +384,42 @@ def test_schema_has_length_limits_and_all_fields_required():
     assert schema["properties"]["summary"]["maxLength"] == 300
     assert schema["properties"]["recommendations"]["items"]["maxLength"] == 400
     assert set(schema["required"]) == set(schema["properties"])
+
+
+# ---------- Безопасное отображение ----------
+
+from helpdesk.security import safe_text  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "<script>alert(1)</script>",
+        "<img src=x onerror=alert(1)>",
+        "![x](http://evil/a.png)",
+        "[нажми](https://evil.example.com)",
+        "**жирный** _курсив_ `код` # заголовок $x^2$",
+        "https://evil.example.com и www.evil.com и a@b.kz",
+    ],
+)
+def test_safe_text_leaves_no_markup(raw):
+    out = safe_text(raw)
+    import re
+
+    assert not re.search(r"(?<!&)#", out)
+    for token in ("<script", "<img", "](", "**", "`", "$", "://", "www.", "@"):
+        assert token not in out
+
+
+def test_safe_text_keeps_text_readable_and_lines():
+    import html
+
+    raw = "Строка 1\n\nСтрока 2 <ошибка 50> & «кавычки»"
+    out = safe_text(raw)
+    assert "\n" not in out and out.count("<br>") == 2  # без пустых строк внутри HTML-блока
+    assert html.unescape(out.replace("<br>", "\n")) == raw
+
+
+def test_safe_text_plain_only_strips_hidden_characters():
+    assert safe_text("a\u200bb <b>*", plain=True) == "ab <b>*"
+    assert safe_text(None) == ""

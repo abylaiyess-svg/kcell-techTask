@@ -13,7 +13,7 @@ from helpdesk.analyzer import analyze_ticket, prepare_text, run_test_cases
 from helpdesk.config import load_settings, setup_logging
 from helpdesk.errors import ConfigError, HelpDeskError
 from helpdesk.llm import LLMClient
-from helpdesk.security import sanitize_input
+from helpdesk.security import mask_sensitive, sanitize_input
 from helpdesk.test_cases import TEST_CASES
 
 setup_logging()
@@ -63,7 +63,8 @@ st.session_state.setdefault("test_results", None)
 
 
 def send(text: str) -> None:
-    text = text.strip()
+    # В истории чата хранится только очищенный и замаскированный текст: исходный нигде не сохраняется.
+    text, _ = mask_sensitive(sanitize_input(text))
     if not text or st.session_state.pending:
         return
     st.session_state.messages.append({"role": "user", "text": text, "id": uuid.uuid4().hex})
