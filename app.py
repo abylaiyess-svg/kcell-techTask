@@ -6,6 +6,7 @@ import streamlit as st
 from helpdesk import ui
 from helpdesk.analyzer import analyze_ticket, prepare_text, run_test_cases
 from helpdesk.config import Settings, load_settings, setup_logging
+from helpdesk.conversation import MODES, REPLY, merged_clarifications, reply_target, target_label
 from helpdesk.errors import ConfigError, HelpDeskError
 from helpdesk.llm import LLMClient
 from helpdesk.security import GlobalLimiter, LimitExceededError, acquire, load_limits, mask_sensitive, sanitize_input
@@ -61,30 +62,33 @@ st.session_state.setdefault("history", [])
 st.session_state.setdefault("selected_id", None)
 st.session_state.setdefault("test_results", None)
 st.session_state.setdefault("quota", {})
+st.session_state.setdefault("reply_mode", REPLY)
 
 
 def send(text: str) -> None:
     text, _ = mask_sensitive(sanitize_input(text))
     if not text or st.session_state.pending:
         return
+    mode = st.session_state.get("reply_mode") or REPLY
     st.session_state.messages.append({"role": "user", "text": text, "id": uuid.uuid4().hex})
-    st.session_state.pending = text
+    st.session_state.pending = {"text": text, "target": reply_target(st.session_state.open_ticket, mode)}
 
 
 def new_conversation() -> None:
     st.session_state.messages = []
     st.session_state.open_ticket = None
     st.session_state.pending = None
+    st.session_state.reply_mode = REPLY
 
 
-def process(text: str) -> None:
+def process(text: str, target: dict | None) -> None:
     messages = st.session_state.messages
-    open_ticket = st.session_state.open_ticket
+    st.session_state.open_ticket = None
     try:
         use_quota()
-        if open_ticket:
-            previous = open_ticket["card"]
-            clarifications = "\n".join(filter(None, [previous.clarifications, text]))
+        if target:
+            previous = target["card"]
+            clarifications = merged_clarifications(previous.clarifications, text)
             card = analyze_ticket(previous.original_text, clarifications=clarifications, client=get_client())
         else:
             _, warning = prepare_text(sanitize_input(text))
@@ -93,15 +97,18 @@ def process(text: str) -> None:
             card = analyze_ticket(text, client=get_client())
     except LimitExceededError as error:
         messages.append({"role": "assistant", "kind": "note", "text": str(error), "id": uuid.uuid4().hex})
+        st.session_state.open_ticket = target
         return
     except HelpDeskError as error:
         messages.append({"role": "assistant", "kind": "error", "text": str(error), "id": uuid.uuid4().hex})
+        st.session_state.open_ticket = target
         return
     except Exception as error:
         logger.error("Непредвиденная ошибка при анализе: %s", type(error).__name__)
         messages.append(
             {"role": "assistant", "kind": "error", "text": "Непредвиденная ошибка", "id": uuid.uuid4().hex}
         )
+        st.session_state.open_ticket = target
         return
 
     entry = {"id": uuid.uuid4().hex, "card": card}
@@ -134,22 +141,30 @@ def chat_page() -> None:
             ui.render_error_message(message["text"])
 
     if st.session_state.pending:
-        text = st.session_state.pending
-        status = "Обновляю заявку с учётом ответа" if st.session_state.open_ticket else "Разбираюсь с обращением"
+        pending = st.session_state.pending
+        status = "Обновляю заявку с учётом ответа" if pending["target"] else "Разбираюсь с обращением"
         with st.chat_message("assistant", avatar=ui.ASSISTANT_AVATAR):
             ui.render_typing(status)
-        process(text)
+        process(pending["text"], pending["target"])
         st.session_state.pending = None
+        st.session_state.reply_mode = REPLY
         st.rerun()
 
     problem = config_problem()
     if problem:
         st.info("Сервис ещё не настроен. Подробности — в разделе «Для специалиста»")
-    placeholder = (
-        "Ответьте на вопросы выше"
-        if st.session_state.open_ticket
-        else "Опишите проблему, например: не могу подключиться к VPN"
-    )
+    open_ticket = st.session_state.open_ticket
+    if open_ticket and not problem:
+        with st.container(key="reply_choice"):
+            st.segmented_control(
+                "Куда отправить сообщение", MODES, key="reply_mode", required=True, label_visibility="collapsed"
+            )
+            if reply_target(open_ticket, st.session_state.get("reply_mode") or REPLY):
+                st.caption(target_label(open_ticket["card"]))
+            else:
+                st.caption("Сообщение станет новым обращением, заявка с вопросами останется в истории")
+    replying = reply_target(open_ticket, st.session_state.get("reply_mode") or REPLY)
+    placeholder = "Ответьте на вопросы выше" if replying else "Опишите проблему, например: не могу подключиться к VPN"
     st.chat_input(placeholder, key="chat_text", on_submit=lambda: send(st.session_state.chat_text or ""),
                   disabled=bool(problem) or bool(st.session_state.pending), max_chars=4000)
 
