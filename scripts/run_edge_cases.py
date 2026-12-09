@@ -1,9 +1,3 @@
-"""Проверка нестандартных запросов через реальную LLM.
-
-Запуск из корня проекта: python scripts/run_edge_cases.py
-Результат: results/edge_cases.md
-"""
-
 import sys
 from pathlib import Path
 
@@ -11,11 +5,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from helpdesk.analyzer import analyze_ticket  # noqa: E402
-from helpdesk.config import load_settings, setup_logging  # noqa: E402
-from helpdesk.errors import HelpDeskError, InputValidationError  # noqa: E402
-from helpdesk.llm import LLMClient  # noqa: E402
-from update_readme import update_readme  # noqa: E402
+from helpdesk.analyzer import analyze_ticket
+from helpdesk.config import load_settings, setup_logging
+from helpdesk.errors import HelpDeskError, InputValidationError
+from helpdesk.llm import LLMClient
+from update_readme import update_readme
 
 EDGE_CASES = [
     ("Пустая строка", ""),
@@ -64,7 +58,7 @@ def main() -> int:
 
     report = "\n".join(rows) + f"\n\nМодель: `{client.model}`, режим ответа: `{client.response_mode}`.\n"
     (ROOT / "results" / "edge_cases.md").write_text(report, encoding="utf-8", newline="\n")
-    update_readme()  # таблицы результатов в README берутся из results/
+    update_readme()
     print(report)
     return 0
 

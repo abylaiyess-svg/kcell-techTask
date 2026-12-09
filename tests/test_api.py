@@ -1,5 +1,3 @@
-"""API на FastAPI с замоканным LLM (сеть не используется)."""
-
 import json
 
 import pytest
@@ -31,7 +29,7 @@ def test_analyze_returns_ticket_card_with_masking(client):
     assert card["category"] == "Network / VPN" and card["assignment_group"] == "Сетевая поддержка"
     assert card["masked_data"] == ["пароль"]
     assert "Qwerty-12345" not in response.text
-    assert "Qwerty-12345" not in json.dumps(fake.calls, ensure_ascii=False)  # в LLM ушёл замаскированный текст
+    assert "Qwerty-12345" not in json.dumps(fake.calls, ensure_ascii=False)
 
 
 def test_clarifications_are_passed_as_separate_block(client):

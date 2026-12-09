@@ -1,5 +1,3 @@
-"""Тесты analyze_ticket с замоканным LLM (сеть не используется)."""
-
 import json
 import sys
 from pathlib import Path
@@ -9,9 +7,9 @@ from pydantic import ValidationError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from helpdesk.analyzer import analyze_ticket, prepare_text  # noqa: E402
-from helpdesk.errors import InputValidationError, LLMResponseError  # noqa: E402
-from helpdesk.schemas import LLMAnalysis  # noqa: E402
+from helpdesk.analyzer import analyze_ticket, prepare_text
+from helpdesk.errors import InputValidationError, LLMResponseError
+from helpdesk.schemas import LLMAnalysis
 
 VALID_ANSWER = {
     "summary": "Не работает VPN.",
@@ -28,8 +26,6 @@ VALID_ANSWER = {
 
 
 class FakeClient:
-    """Возвращает заранее заданные ответы по очереди и считает вызовы."""
-
     model = "fake-model"
     response_mode = "json_schema"
 
@@ -63,7 +59,6 @@ def test_invalid_answer_triggers_retry_and_second_is_accepted():
 
     assert card.priority.value == "Medium"
     assert len(client.calls) == 2
-    # Во втором запросе модели передан текст ошибки валидации.
     assert "не прошёл проверку схемы" in client.calls[1][-1]["content"]
 
 
@@ -100,9 +95,6 @@ def test_markdown_wrapped_json_is_accepted():
     assert card.category.value == "Network / VPN"
 
 
-# --- Доработки ТЗ №2 ---
-
-
 def test_clarification_flag_without_questions_triggers_retry():
     inconsistent = dict(VALID_ANSWER, clarifying_questions=[])
     client = FakeClient(
@@ -125,7 +117,6 @@ def test_clarification_flag_without_questions_fails_validation():
 
 
 def test_confidence_checks_only_range():
-    # Жёстких порогов нет: при уточнениях допустимо 0.8, без уточнений — 0.5.
     LLMAnalysis.model_validate(dict(VALID_ANSWER, confidence=0.8))
     LLMAnalysis.model_validate(
         dict(VALID_ANSWER, needs_clarification=False, clarifying_questions=[], confidence=0.5)
@@ -165,8 +156,6 @@ def test_card_metadata_is_filled():
 def _bad_request(message: str):
     import openai
 
-    # Создаём исключение SDK без HTTP-ответа: клиент использует только error.message,
-    # а конструктор зависит от внутренней HTTP-библиотеки SDK.
     error = openai.BadRequestError.__new__(openai.BadRequestError)
     Exception.__init__(error, message)
     error.message = message
@@ -174,7 +163,6 @@ def _bad_request(message: str):
 
 
 def _real_client_with(side_effects):
-    """Настоящий LLMClient, у которого подменён вызов API."""
     from helpdesk.config import Settings
     from helpdesk.llm import LLMClient
 
@@ -258,7 +246,7 @@ def test_temperature_400_retries_without_temperature(caplog):
     client.client.chat.completions.create = create
     with caplog.at_level("WARNING"):
         assert client.complete([{"role": "user", "content": "x"}]) == "{}"
-        client.complete([{"role": "user", "content": "x"}])  # запомнено: второй вызов сразу без temperature
+        client.complete([{"role": "user", "content": "x"}])
     assert seen == [True, False, False]
     assert client.send_temperature is False and client.response_mode == "json_schema"
     assert client.last_usage == (100, 20)

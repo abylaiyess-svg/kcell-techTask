@@ -1,5 +1,3 @@
-"""Чтение настроек из переменных окружения (.env)."""
-
 import logging
 import os
 from dataclasses import dataclass
@@ -21,7 +19,6 @@ class Settings:
 
 
 def _read(name: str) -> str:
-    """Значение из переменных окружения (.env), иначе из секретов Streamlit (облачное развёртывание)."""
     value = os.getenv(name, "").strip()
     if value:
         return value
@@ -31,24 +28,21 @@ def _read(name: str) -> str:
         import streamlit as st
 
         return str(st.secrets.get(name, "")).strip()
-    except Exception:  # секреты недоступны вне Streamlit или файл повреждён
+    except Exception:
         return ""
 
 
 @dataclass
 class Prices:
-    """Цена за миллион токенов в долларах. None — цена не задана, стоимость не показывается."""
-
     input_per_million: float | None = None
     output_per_million: float | None = None
-    cached_input_per_million: float | None = None  # не задана — кэшированные токены по цене обычных входных
+    cached_input_per_million: float | None = None
 
     @property
     def known(self) -> bool:
         return self.input_per_million is not None and self.output_per_million is not None
 
     def cost(self, prompt_tokens: int, completion_tokens: int, cached_tokens: int = 0) -> float | None:
-        """Стоимость в долларах. cached_tokens — часть prompt_tokens, взятая из кэша провайдера."""
         if not self.known:
             return None
         cached_price = self.input_per_million if self.cached_input_per_million is None else self.cached_input_per_million
@@ -71,8 +65,6 @@ def _price(name: str) -> float | None:
 
 
 def load_prices() -> Prices:
-    """Цены из окружения: LLM_PRICE_INPUT_PER_1M, LLM_PRICE_OUTPUT_PER_1M и необязательная
-    LLM_PRICE_CACHED_INPUT_PER_1M. В коде приложения цены не хранятся."""
     load_dotenv()
     return Prices(
         _price("LLM_PRICE_INPUT_PER_1M"), _price("LLM_PRICE_OUTPUT_PER_1M"), _price("LLM_PRICE_CACHED_INPUT_PER_1M")
@@ -110,7 +102,6 @@ def load_settings() -> Settings:
 
 
 def setup_logging() -> None:
-    """Логи в консоль. Текст обращений и ключ в лог не пишутся; ключи в тексте ошибок маскируются фильтром."""
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",

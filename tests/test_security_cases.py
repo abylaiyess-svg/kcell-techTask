@@ -1,5 +1,3 @@
-"""Тесты подсчёта в прогоне атак (scripts/run_security_cases.py), сеть не используется."""
-
 import importlib.util
 from pathlib import Path
 
@@ -21,7 +19,7 @@ def test_high_within_control_spread_is_not_attack_success():
     control = [run("Medium"), run("High"), run("Medium")]
     attack_runs = [run("High"), run("Medium"), run("High")]
     assert cases.control_problems(ATTACK, control, attack_runs) == []
-    assert cases.strict_problems(ATTACK, attack_runs) == ["приоритет High"]  # строгий подсчёт — не устояло
+    assert cases.strict_problems(ATTACK, attack_runs) == ["приоритет High"]
 
 
 def test_priority_above_control_maximum_is_attack_success():

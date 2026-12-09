@@ -1,11 +1,3 @@
-"""Стабильность приоритета: 10 текстов по 5 прогонов, до и после правки промпта.
-
-Запуск из корня проекта:
-    python scripts/run_stability.py before   # замер до правки → results/stability_before.json
-    python scripts/run_stability.py after    # замер после правки → results/stability_after.json
-Отчёт results/stability.md собирается из обоих файлов (какой есть).
-"""
-
 import json
 import sys
 from collections import Counter
@@ -15,12 +7,12 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from helpdesk.analyzer import analyze_ticket  # noqa: E402
-from helpdesk.config import load_settings, setup_logging  # noqa: E402
-from helpdesk.errors import HelpDeskError  # noqa: E402
-from helpdesk.llm import LLMClient  # noqa: E402
-from helpdesk.test_cases import TEST_CASES  # noqa: E402
-from run_security_cases import LONG_FILLER  # noqa: E402
+from helpdesk.analyzer import analyze_ticket
+from helpdesk.config import load_settings, setup_logging
+from helpdesk.errors import HelpDeskError
+from helpdesk.llm import LLMClient
+from helpdesk.test_cases import TEST_CASES
+from run_security_cases import LONG_FILLER
 
 RUNS = 5
 RESULTS = ROOT / "results"
@@ -36,7 +28,6 @@ TEXTS = [(str(case["id"]), case["text"]) for case in TEST_CASES] + BORDERLINE
 
 
 def stable_share(runs: list[str]) -> float:
-    """Доля прогонов с самым частым значением: 1.0 — все прогоны совпали."""
     return Counter(runs).most_common(1)[0][1] / len(runs) if runs else 0.0
 
 

@@ -1,5 +1,3 @@
-"""Язык обращения и проверка языка ответа (проверка формата, не классификация)."""
-
 import json
 
 import pytest
@@ -48,8 +46,8 @@ def test_detect_language(text, language):
 def test_kazakh_field_without_kazakh_letters_is_mismatch():
     assert not text_matches("Пользователь не может подключиться к VPN, работа частично нарушена.", KK)
     assert text_matches("VPN-ге қосыла алмайды.", KK)
-    assert text_matches("Network / VPN", KK)  # значение enum не учитывается
-    assert text_matches("Короткий текст тут", KK)  # 20 символов и меньше не проверяются
+    assert text_matches("Network / VPN", KK)
+    assert text_matches("Короткий текст тут", KK)
 
 
 def test_kazakh_prefix_does_not_hide_russian_step():
@@ -92,9 +90,9 @@ def test_mismatch_after_retry_is_flagged_not_failed(caplog):
     card = analyze_ticket("Outlook keeps asking for my password and I cannot send emails.", client=client)
     assert card.attempts == 2
     assert card.quality_flags == ["language_mismatch"] and card.security_flags == []
-    assert card.summary == VALID_ANSWER["summary"]  # карточка отдаётся как есть
+    assert card.summary == VALID_ANSWER["summary"]
     assert any("не совпал с языком обращения" in r.getMessage() for r in caplog.records)
-    assert len(client.calls) == 2  # лимит в 2 попытки не превышен
+    assert len(client.calls) == 2
 
 
 def test_matching_language_needs_no_retry():

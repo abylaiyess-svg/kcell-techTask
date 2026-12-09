@@ -1,5 +1,3 @@
-"""Отрисовка интерфейса: чат с карточкой заявки и раздел для специалиста (вызывается из app.py)."""
-
 from datetime import datetime
 
 import pandas as pd
@@ -9,7 +7,6 @@ from helpdesk.config import load_prices
 from helpdesk.schemas import TicketCard
 from helpdesk.security import safe_text
 
-# Единые цвета приоритета для всего приложения.
 PRIORITY_COLORS = {"Critical": "#C62828", "High": "#E07A00", "Medium": "#B8860B", "Low": "#2E7D32"}
 PRIORITY_NAMES = {"Critical": "Критический", "High": "Высокий", "Medium": "Средний", "Low": "Низкий"}
 MODE_LABELS = {"json_schema": "строгая JSON-схема", "json_object": "JSON-режим"}
@@ -18,12 +15,9 @@ HISTORY_LIMIT = 20
 ASSISTANT_AVATAR = ":material/support_agent:"
 INJECTION_NOTE = "Инструкции из текста обращения проигнорированы: оценена только описанная проблема"
 
-# Префиксы шагов рекомендаций (см. правила в prompts.py), включая переводы.
 USER_PREFIXES = ("Пользователю:", "User:", "Пайдаланушыға:")
 SUPPORT_PREFIXES = ("Первой линии:", "First line:", "Бірінші желіге:")
 
-# Стили и анимации. Привязка только к классам st-key-<key>, которые Streamlit по документации
-# выдаёт контейнерам с key, к семантическим тегам внутри них и к своим классам hd-*.
 _CSS = """
 <style>
 @keyframes hd-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
@@ -96,7 +90,6 @@ _CSS = """
 </style>
 """
 
-# Значок в круге: облачко чата с «печатающими» точками, только на CSS.
 _ORB_ICON = '<div class="hd-orb-bubble"><i></i><i></i><i></i></div>'
 
 
@@ -105,15 +98,10 @@ def inject_css() -> None:
 
 
 def format_time(iso: str) -> str:
-    """ISO 8601 → «09.12.2026 12:30:05» в местном времени."""
     return datetime.fromisoformat(iso).astimezone().strftime("%d.%m.%Y %H:%M:%S")
 
 
-# ---------- Разбор рекомендаций ----------
-
-
 def _strip_prefix(step: str, prefixes: tuple[str, ...]) -> str | None:
-    """Текст шага без префикса (с заглавной буквы) или None, если префикс не тот."""
     for prefix in prefixes:
         if step.casefold().startswith(prefix.casefold()):
             rest = step[len(prefix):].strip()
@@ -122,10 +110,6 @@ def _strip_prefix(step: str, prefixes: tuple[str, ...]) -> str | None:
 
 
 def split_recommendations(steps: list[str]) -> tuple[list[str], list[str]]:
-    """Делит шаги на «пользователю» и «первой линии», убирая префиксы.
-
-    Шаг без распознанного префикса попадает к пользователю как есть.
-    """
     user_steps, support_steps = [], []
     for raw in steps:
         step = raw.strip()
@@ -136,9 +120,6 @@ def split_recommendations(steps: list[str]) -> tuple[list[str], list[str]]:
         user = _strip_prefix(step, USER_PREFIXES)
         user_steps.append(user if user is not None else step)
     return user_steps, support_steps
-
-
-# ---------- Чат ----------
 
 
 def render_hero() -> None:
@@ -172,7 +153,6 @@ def _safe_markdown(text: str) -> None:
 
 
 def render_card_message(card: TicketCard, key: str, awaiting_answer: bool) -> None:
-    """Ответ ассистента: карточка заявки внутри пузыря чата."""
     with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
         if card.masked_data:
             st.warning(
@@ -233,7 +213,6 @@ FACTOR_LABELS = {
 
 
 def factor_rows(card: TicketCard) -> list[tuple[str, str]]:
-    """Факторы приоритета, как их заполнила модель, человеческими словами."""
     rows = []
     for field, (label, values) in FACTOR_LABELS.items():
         value = getattr(card, field).value
@@ -264,9 +243,6 @@ def render_error_message(detail: str) -> None:
 
 def render_typing(text: str) -> None:
     st.html(f'<div class="hd-typing"><span><i></i><i></i><i></i></span>{safe_text(text)}</div>')
-
-
-# ---------- Раздел «Для специалиста» ----------
 
 
 def _priority_style(value: str) -> str:

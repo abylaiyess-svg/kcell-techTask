@@ -1,5 +1,3 @@
-"""Метрики оценки на размеченном наборе (scripts/run_eval.py) и сам набор."""
-
 import importlib.util
 import json
 from pathlib import Path

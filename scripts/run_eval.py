@@ -1,14 +1,3 @@
-"""Оценка на размеченном наборе data/eval_set.json: каждый текст прогоняется 3 раза на модели из LLM_MODEL.
-
-Запуск из корня проекта:
-    python scripts/run_eval.py            # прогон и отчёт
-    python scripts/run_eval.py --report   # только пересобрать отчёт из сохранённого прогона, без запросов к API
-
-Сырые результаты: results/eval_runs/<модель>.json. Отчёт: results/eval.md — точность категории,
-приоритет в допустимых пределах, стабильность, разбивка по языкам, ошибки, время ответа, токены,
-доля кэша и стоимость. Набор не используется для настройки промпта.
-"""
-
 import dataclasses
 import json
 import math
@@ -19,16 +8,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from helpdesk.analyzer import analyze_ticket  # noqa: E402
-from helpdesk.config import Prices, load_settings, setup_logging  # noqa: E402
-from helpdesk.errors import HelpDeskError  # noqa: E402
-from helpdesk.llm import LLMClient  # noqa: E402
+from helpdesk.analyzer import analyze_ticket
+from helpdesk.config import Prices, load_settings, setup_logging
+from helpdesk.errors import HelpDeskError
+from helpdesk.llm import LLMClient
 
 RUNS = 3
 DATA = ROOT / "data" / "eval_set.json"
 RAW_DIR = ROOT / "results" / "eval_runs"
 
-# Цены и курс подтверждены вручную, с датой и источником; в код приложения они не попадают.
 PRICE_SOURCE = "https://developers.openai.com/api/docs/pricing"
 PRICE_DATE = "09.12.2026"
 PRICE_NOTE = "тариф Standard, за 1 млн токенов; на странице модель помечена как Deprecated"
@@ -41,7 +29,6 @@ DAYS_PER_MONTH = 30
 
 
 def summarize(cases: list[dict], runs: dict[int, list[tuple[str, str]]]) -> dict:
-    """Метрики по результатам: runs[id] — список (категория, приоритет) по прогонам; «ошибка» при сбое."""
     total = category_ok = priority_ok = stable = 0
     errors = []
     per_category: dict[str, list[int]] = {}
@@ -73,7 +60,6 @@ LANGUAGE_LABELS = {"ru": "русский", "en": "английский", "kk": "
 
 
 def by_language(cases: list[dict], records: list[dict]) -> dict[str, dict]:
-    """По языкам: точность категории и доля ответов, где все текстовые поля на языке обращения."""
     answers = {r["id"]: r["answers"] for r in records}
     result: dict[str, dict] = {}
     for case in cases:
@@ -101,14 +87,12 @@ def language_table(cases: list[dict], records: list[dict]) -> list[str]:
 
 
 def percentile(values: list[float], share: float) -> float:
-    """Процентиль методом ближайшего ранга (95-й: share = 0.95)."""
     ordered = sorted(values)
     rank = max(1, math.ceil(share * len(ordered)))
     return ordered[rank - 1]
 
 
 def usage_stats(answers: list[dict], prices: Prices | None) -> dict:
-    """Время, токены и стоимость по успешным ответам (каждый ответ — сумма по его попыткам)."""
     ok = [a for a in answers if not a.get("error")]
     n = len(ok)
     prompt = sum(a["prompt_tokens"] for a in ok) / n
@@ -123,7 +107,6 @@ def usage_stats(answers: list[dict], prices: Prices | None) -> dict:
         "completion": completion,
         "cached_share": cached / prompt if prompt else 0.0,
         "retries": sum(a["attempts"] > 1 for a in ok) / n,
-        # входные токены одного запроса (ответы без повторной попытки) — для разбивки входного объёма
         "prompt_single": (lambda single: sum(single) / len(single) if single else prompt)(
             [a["prompt_tokens"] for a in ok if a["attempts"] == 1]
         ),
@@ -267,8 +250,6 @@ def cost_section(data: dict) -> list[str]:
 
 
 def input_breakdown(cases: list[dict], prompt_tokens: float) -> dict | None:
-    """Из чего состоят входные токены: подсчёт tiktoken (o200k_base) для текста сообщений;
-    остаток до числа, которое вернул провайдер, — JSON-схема ответа и служебная разметка сообщений."""
     try:
         import tiktoken
     except ImportError:

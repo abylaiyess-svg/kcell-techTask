@@ -1,33 +1,30 @@
-"""Собственные исключения. Текст каждого показывается пользователю как есть."""
-
-
 class HelpDeskError(Exception):
-    """Базовая ошибка приложения."""
+    pass
 
 
 class ConfigError(HelpDeskError):
-    """Не заполнен .env или неверные значения."""
+    pass
 
 
 class InputValidationError(HelpDeskError):
-    """Текст обращения не прошёл проверку (пустой, слишком короткий)."""
+    pass
 
 
 class LLMAuthError(HelpDeskError):
-    """Неверный API-ключ (401/403)."""
+    pass
 
 
 class LLMRateLimitError(HelpDeskError):
-    """Превышен лимит запросов (429) после повторов."""
+    pass
 
 
 class LLMConnectionError(HelpDeskError):
-    """Таймаут или сетевая ошибка после повтора."""
+    pass
 
 
 class LLMBadRequestError(HelpDeskError):
-    """Провайдер отклонил запрос (400) по причине, не связанной с форматом ответа."""
+    pass
 
 
 class LLMResponseError(HelpDeskError):
-    """Модель вернула ответ, не прошедший валидацию, даже после повтора."""
+    pass

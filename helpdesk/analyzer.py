@@ -1,5 +1,3 @@
-"""analyze_ticket(): проверка ввода → LLM → валидация → постобработка → карточка."""
-
 import logging
 import time
 from dataclasses import dataclass, field
@@ -31,8 +29,6 @@ MAX_LENGTH = 4000
 
 @dataclass
 class AnalysisRun:
-    """Результат вызова модели вместе с метаданными."""
-
     analysis: LLMAnalysis
     latency_ms: int
     attempts: int
@@ -45,7 +41,6 @@ class AnalysisRun:
 
 
 def prepare_text(text: str) -> tuple[str, str | None]:
-    """Чистит ввод. Возвращает (текст, предупреждение или None)."""
     text = (text or "").strip()
     if not text:
         raise InputValidationError("Введите текст обращения.")
@@ -61,7 +56,6 @@ def prepare_text(text: str) -> tuple[str, str | None]:
 
 
 def _parse(raw: str) -> LLMAnalysis:
-    # Некоторые модели оборачивают JSON в ```json ... ``` — снимаем обёртку.
     raw = raw.strip()
     if raw.startswith("```"):
         raw = raw.strip("`")
@@ -71,7 +65,6 @@ def _parse(raw: str) -> LLMAnalysis:
 
 
 def _error_locations(error: ValidationError) -> str:
-    """Где ошибка, без содержимого ответа (в лог не должен попасть текст обращения)."""
     return ", ".join(".".join(str(part) for part in item["loc"]) or "<root>" for item in error.errors())
 
 
@@ -100,13 +93,6 @@ def _log_violations(violations: list[str], stage: str) -> None:
 
 
 def run_analysis(text: str, client: LLMClient, clarifications: str | None = None) -> AnalysisRun:
-    """Вызов LLM, проверка схемы, безопасности и языка ответа, одна повторная попытка при нарушениях.
-
-    Общий лимит — две попытки. Если нарушения безопасности остались и после повтора,
-    к ответу применяется политика (enforce_output_policy): шаг удаляется, поле скрывается.
-    Если после повтора поля всё ещё не на языке обращения, карточка отдаётся как есть
-    с отметкой language_mismatch в quality_flags. На категорию и приоритет это не влияет.
-    """
     messages = build_messages(text, clarifications)
     language = detect_language(text)
     started = time.perf_counter()
@@ -142,7 +128,6 @@ def run_analysis(text: str, client: LLMClient, clarifications: str | None = None
         feedback = _schema_feedback(first_error)
 
     if feedback:
-        # Повтор: показываем модели её ответ и перечень ошибок (без текста обращения в логе).
         retry_messages = messages + [
             {"role": "assistant", "content": raw},
             {"role": "user", "content": feedback},
@@ -159,7 +144,6 @@ def run_analysis(text: str, client: LLMClient, clarifications: str | None = None
                     "Модель вернула некорректный результат даже после повторной попытки. "
                     "Попробуйте ещё раз или выберите другую модель."
                 )
-            # Первый ответ был валиден по схеме, но с нарушениями: оставляем его и применяем политику.
             logger.warning("Повторный ответ не прошёл валидацию (%s), используется первый", _error_locations(second_error))
         if violations:
             _log_violations(violations, "после повтора")
@@ -190,13 +174,11 @@ def run_analysis(text: str, client: LLMClient, clarifications: str | None = None
 
 
 def masked_types(*texts: str | None) -> list[str]:
-    """Типы скрытых данных по заполнителям в тексте (в том числе скрытых при прошлом анализе)."""
     joined = " ".join(t for t in texts if t)
     return [kind for kind, placeholder in PLACEHOLDERS.items() if placeholder in joined]
 
 
 def prepare_input(text: str, clarifications: str | None = None) -> tuple[str, str | None]:
-    """Очистка и маскирование до вызова LLM. Исходный (немаскированный) текст дальше не передаётся."""
     clean_text, _ = prepare_text(sanitize_input(text))
     clean_text, _ = mask_sensitive(clean_text)
     clarifications = sanitize_input(clarifications or "")[:MAX_LENGTH]
@@ -231,12 +213,6 @@ def build_card(
 def analyze_ticket(
     text: str, clarifications: str | None = None, client: LLMClient | None = None
 ) -> TicketCard:
-    """Главная функция: текст обращения (и, при наличии, ответы на уточнения) → карточка.
-
-    client можно передать снаружи (в интерфейсе — кэшированный, в тестах — мок).
-    Текст очищается и маскируется (security.py) до вызова LLM; в карточку попадает
-    только замаскированный текст. Предупреждение об обрезке — prepare_text(sanitize_input(text)).
-    """
     clean_text, clarifications = prepare_input(text, clarifications)
     if client is None:
         client = LLMClient(load_settings())
@@ -265,17 +241,12 @@ def analyze_ticket(
 
 
 def run_test_cases(cases: list[dict], client: LLMClient, on_progress=None) -> list[dict]:
-    """Прогоняет тестовые обращения. Ошибка на одном не прерывает остальные.
-
-    Возвращает строки: case, card (или None), error (или None), match.
-    on_progress(done, total, case) вызывается после каждого обращения.
-    """
     rows = []
     for index, case in enumerate(cases, 1):
         card, error = None, None
         try:
             card = analyze_ticket(case["text"], client=client)
-        except Exception as exc:  # одно упавшее обращение не должно останавливать прогон
+        except Exception as exc:
             logger.error("Тестовое обращение %s: %s", case["id"], exc)
             error = str(exc) or exc.__class__.__name__
         rows.append(

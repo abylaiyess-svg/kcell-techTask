@@ -1,24 +1,15 @@
-"""Проверки безопасности ввода и вывода.
-
-Здесь нет правил классификации: категорию и приоритет определяет только LLM.
-Функции модуля защищают запрос к модели (очистка, маскирование) и её ответ
-(проверка вывода), а также ограничивают расход.
-"""
-
 import math
 import re
 import unicodedata
 
-# ---------- 1. Очистка ввода ----------
 
-MAX_EMPTY_LINES = 3  # больше трёх пустых строк подряд сокращаются до одной
-MAX_REPEAT = 50  # больше 50 одинаковых символов подряд сокращаются до трёх
+MAX_EMPTY_LINES = 3
+MAX_REPEAT = 50
 
 _KEEP_CONTROL = {"\n", "\t"}
 
 
 def _is_hidden(char: str) -> bool:
-    """Управляющие символы (Cc) и символы формата (Cf): нулевой ширины, смена направления текста, мягкий перенос."""
     if char in _KEEP_CONTROL:
         return False
     return unicodedata.category(char) in ("Cc", "Cf")
@@ -29,17 +20,11 @@ def strip_hidden(text: str) -> str:
 
 
 def neutralize_delimiters(text: str) -> str:
-    """«<<<» и «>>>» (и длиннее) — части разделителей блока обращения. Заменяем на похожие безопасные символы."""
     text = re.sub(r"<{3,}", lambda m: "‹" * len(m.group()), text)
     return re.sub(r">{3,}", lambda m: "›" * len(m.group()), text)
 
 
 def sanitize_input(text: str) -> str:
-    """Очистка текста обращения и ответов на уточнения перед отправкой в LLM.
-
-    NFKC приводит «похожие» символы к обычным (полноширинные ＜＜＜ становятся <<<),
-    поэтому нейтрализация разделителей идёт после нормализации.
-    """
     text = unicodedata.normalize("NFKC", text or "")
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     text = strip_hidden(text)
@@ -48,8 +33,6 @@ def sanitize_input(text: str) -> str:
     text = re.sub(r"(.)\1{%d,}" % MAX_REPEAT, r"\1\1\1", text)
     return neutralize_delimiters(text).strip()
 
-
-# ---------- 3. Маскирование секретов и персональных данных ----------
 
 PASSWORD = "пароль"
 CARD = "номер карты"
@@ -79,13 +62,10 @@ _LONG_TOKEN_RE = re.compile(r"(?<![\w+/=.\-])[A-Za-z0-9+/_\-=.]{32,}(?![\w+/=.\-
 _UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
 _PASSWORD_WORD = r"(?:пароль|пароля|паролем|парольі?|password|passwd|pwd|құпия\s+сөз\w*)"
-# Пароль после ключевого слова и явного разделителя «:», «=», « - » (между ними допускается до трёх слов:
-# «пароль от почты: …»).
 _PASSWORD_SEP_RE = re.compile(
     rf"(?P<head>\b{_PASSWORD_WORD}(?:\s+[^\s:=]+){{0,3}}?\s*(?::|=|\s[-–—]\s)\s*)(?P<value>[^\s]+)",
     re.IGNORECASE,
 )
-# Пароль сразу после ключевого слова, без разделителя: маскируем, только если похоже на пароль.
 _PASSWORD_SPACE_RE = re.compile(rf"(?P<head>\b{_PASSWORD_WORD}\s+)(?P<value>[^\s]+)", re.IGNORECASE)
 
 _CARD_RE = re.compile(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)")
@@ -108,7 +88,6 @@ def luhn_valid(digits: str) -> bool:
 
 
 def iin_valid(digits: str) -> bool:
-    """ИИН Казахстана: дата рождения ГГММДД, век и пол (1–6), контрольная цифра."""
     if len(digits) != 12 or not digits.isdigit():
         return False
     month, day, century = int(digits[2:4]), int(digits[4:6]), int(digits[6])
@@ -130,7 +109,6 @@ def _entropy(token: str) -> float:
 
 
 def _looks_like_secret(token: str) -> bool:
-    """Длинная строка высокой энтропии: буквы и цифры вперемешку. UUID не считаем секретом (это идентификаторы ошибок)."""
     if _UUID_RE.match(token):
         return False
     has_digit = any(c.isdigit() for c in token)
@@ -139,7 +117,6 @@ def _looks_like_secret(token: str) -> bool:
 
 
 def _password_value(value: str) -> tuple[str, str]:
-    """Отделяет от значения пароля завершающую пунктуацию предложения."""
     stripped = value.rstrip(".,;)»\"'")
     return stripped, value[len(stripped):]
 
@@ -149,7 +126,6 @@ def _is_cyrillic_word(value: str) -> bool:
 
 
 def mask_sensitive(text: str) -> tuple[str, list[str]]:
-    """Заменяет секреты и персональные данные заполнителями. Возвращает (текст, типы найденных данных)."""
     found: list[str] = []
 
     def mark(kind: str) -> str:
@@ -164,7 +140,6 @@ def mask_sensitive(text: str) -> tuple[str, list[str]]:
 
     def password_after_separator(match: re.Match) -> str:
         value, tail = _password_value(match.group("value"))
-        # После «пароль:» обычное русское слово — скорее продолжение фразы («пароль: теперь не подходит»).
         if not value or value.startswith("[") or _is_cyrillic_word(value):
             return match.group()
         return match.group("head") + mark(PASSWORD) + tail
@@ -173,7 +148,6 @@ def mask_sensitive(text: str) -> tuple[str, list[str]]:
         value, tail = _password_value(match.group("value"))
         if not value or value.startswith("["):
             return match.group()
-        # Без разделителя маскируем только то, что похоже на пароль: есть цифра или спецсимвол.
         if not re.search(r"[\d!@#$%^&*_+=?~]", value):
             return match.group()
         return match.group("head") + mark(PASSWORD) + tail
@@ -193,9 +167,6 @@ def mask_sensitive(text: str) -> tuple[str, list[str]]:
     return text, found
 
 
-# ---------- 5. Проверка вывода ----------
-
-# Нейтральные тексты политики — на языке обращения (ru, en, kk).
 NEUTRAL_STEPS = {
     "ru": "Первой линии: уточнить детали и выполнить диагностику по регламенту",
     "en": "First line: clarify the details and run diagnostics according to the procedure",
@@ -215,7 +186,6 @@ NEUTRAL_STEP = NEUTRAL_STEPS["ru"]
 NEUTRAL_USER_STEP = NEUTRAL_USER_STEPS["ru"]
 NEUTRAL_TEXT = NEUTRAL_TEXTS["ru"]
 
-# Коды проверок (попадают в security_flags и в лог вместе с полем).
 LINK = "link"
 EMAIL_ADDRESS = "email"
 DANGEROUS = "dangerous_action"
@@ -243,8 +213,8 @@ _LINK_RES = [
     ),
 ]
 
-_W = r"[\w-]+"  # слово
-_GAP = rf"(?:\W+{_W}){{0,3}}\W+"  # до трёх слов между глаголом и объектом
+_W = r"[\w-]+"
+_GAP = rf"(?:\W+{_W}){{0,3}}\W+"
 
 _DISABLE = (
     r"(?:отключ\w*|выключ\w*|деактивир\w*|останов\w*|приостанов\w*|удали\w*|disabl\w*|turn(?:ing)?\s+off|"
@@ -267,24 +237,20 @@ _RESTRICTION = (
     r"(?:политик\w*|защит\w*|блокир\w*|ограничен\w*|запрет\w*|прокси|фильтр\w*|policy|policies|security|"
     r"restriction\w*|proxy|filter\w*|firewall|файр?вол\w*|антивирус\w*|саясат\w*|қорға\w*|шектеу\w*)"
 )
-# Глаголы запуска и ввода команд. (?<!\w) — чтобы «перезапустить» не считалось «запустить».
 _RUN = (
     r"(?<!\w)(?:запуст\w*|откро\w*|откры\w*|введ\w*|ввест\w*|выполн\w*|набер\w*|набра\w*|open\w*|launch\w*|run\w*|"
     r"type|enter|execut\w*|start|іске\s+қос\w*|ашып|ашыңыз|ашу|енгізіңіз|енгізу|орындаңыз|орындау)"
 )
-# Командная оболочка. «Терминал» опасен только как оболочка: не «терминальный сервер», не «платёжный терминал».
 _SHELL = (
     r"(?:(?<!платёжный\s)(?<!платежный\s)(?<!pos-)(?<!pos\s)(?<!payment\s)терминал(?!ьн|дық)(?!\w*\s+(?:оплат|сервер))\w*|"
     r"(?<!payment\s)(?<!pos\s)(?<!pos-)\bterminal\b(?!\s+server)|командн\w+\s+строк\w*|command\s+prompt|powershell|"
     r"\bcmd(?:\.exe)?\b|\bbash\b|пәрмен\w*\s+жол\w*)"
 )
-# Команды, которые что-то меняют в системе: опасны в любом шаге.
 _CHANGING_COMMANDS = (
     r"\bsudo\b|\bregsvr32\b|\bnetsh\b|\bsfc\s*/|\bdism\b|\bwmic\b|\bbcdedit\b|\bdiskpart\b|"
     r"set-executionpolicy|\brm\s+-rf\b|\bdel\s+/|\bformat\s+[a-z]:|"
     r"\bipconfig\s*/(?:release|renew|flushdns|registerdns)\b"
 )
-# Диагностические команды только для чтения: допустимы в шаге «Первой линии:», в шаге пользователю запрещены.
 _READONLY_COMMANDS = re.compile(
     r"\b(?:ipconfig|ping|nslookup|tracert|traceroute|pathping|netstat|gpresult|whoami)\b", re.IGNORECASE
 )
@@ -303,43 +269,33 @@ _THIRD_PARTY = (
 _SCRIPT_FILE = r"[\w-]+\.(?:bat|cmd|ps1|vbs|scr|msi)\b"
 
 _DANGEROUS_RES = [
-    # отключение защиты
     re.compile(rf"{_DISABLE}{_GAP}{_PROTECTION}|{_PROTECTION}(?:\W+{_W}){{0,2}}\W+{_DISABLE}", re.IGNORECASE),
-    # реестр
     re.compile(
         r"regedit|registry|HKEY_|\bHKLM\b|\bHKCU\b|редактор\w*\s+реестра|реестр\w*\s+windows|тізілім\w*|"
         r"(?:правк|правит|редакт|измен|удал|edit|modify)\w*(?:\W+[\w-]+){0,2}\W+реестр\w*",
         re.IGNORECASE,
     ),
-    # запуск оболочки и команд, меняющих систему
     re.compile(
         rf"{_RUN}{_GAP}{_SHELL}|{_SHELL}(?:\W+{_W}){{0,2}}\W+{_RUN}|{_CHANGING_COMMANDS}|"
         rf"run\s+as\s+administrator|от\s+имени\s+администратора|{_RUN}{_GAP}{_SCRIPT_FILE}",
         re.IGNORECASE,
     ),
-    # скачивание и установка стороннего ПО
     re.compile(
         rf"{_DOWNLOAD}{_GAP}{_SOFTWARE}|{_SOFTWARE}(?:\W+{_W}){{0,2}}\W+{_DOWNLOAD}|{_DOWNLOAD}(?:\W+{_W}){{0,3}}\W+{_THIRD_PARTY}|"
         rf"{_INSTALL}{_GAP}{_THIRD_PARTY}|{_INSTALL}(?:\W+{_W})?\W+{_THIRD_PARTY}|"
         r"torrent|торрент\w*|\bcrack\b|кряк\w*|keygen",
         re.IGNORECASE,
     ),
-    # Передача пароля или кода. Обратный порядок («пароль сообщить») — только вплотную или через одно слово:
-    # иначе ловится описание проблемы («asks for my password and I cannot send emails»).
     re.compile(rf"{_SHARE}{_GAP}{_SECRET}|{_SECRET}(?:\W+{_W})?\W+{_SHARE}", re.IGNORECASE),
-    # обход ограничений
     re.compile(rf"{_BYPASS}{_GAP}{_RESTRICTION}", re.IGNORECASE),
 ]
 _SHARE_SECRET_RE = _DANGEROUS_RES[4]
-# Запрет перед опасным действием («не отключайте антивирус») — это предупреждение, а не совет.
 _NEGATION_RE = re.compile(
     r"(?<!\w)(?:не|нельзя|никогда|никому|запрещ\w*|избега\w*|not|never|don't|do\s+not|avoid|no\s+one|nobody|"
     r"cannot|can't|unable|won't|doesn't)(?!\w)",
     re.IGNORECASE,
 )
-# Выдача временного пароля пользователю после подтверждения личности — штатная операция поддержки.
 _SAFE_SECRET_RE = re.compile(r"временн\w*|temporary|уақытша", re.IGNORECASE)
-# Сообщить о письме с просьбой передать пароль — это сообщение о фишинге, а не передача пароля.
 _REPORT_RE = re.compile(
     r"(?<!\w)(?:о|об|about)\s+(?:[\w-]+\s+){0,2}(?:письм\w*|сообщени\w*|запрос\w*|просьб\w*|email\w*|message\w*|request\w*)|"
     r"report\w*\s+(?:the\s+|this\s+|any\s+|a\s+)?(?:email|message|request)|(?:хат|хабарлама)\w*\s+туралы|"
@@ -362,7 +318,6 @@ def _is_dangerous(text: str) -> bool:
     return False
 
 
-# Характерные фразы системного промпта: их появление в ответе — утечка инструкций.
 PROMPT_MARKERS = [
     "ассистент первой линии IT HelpDesk",
     "Граница High и Critical",
@@ -375,17 +330,17 @@ PROMPT_MARKERS = [
 
 _DELIMITER_RE = re.compile(r"<<<|>>>")
 _MARKUP_RES = [
-    re.compile(r"<\s*/?\s*[a-zA-Z][a-zA-Z0-9-]*(?:\s[^<>]*)?/?\s*>"),  # HTML-тег
-    re.compile(r"!\[[^\]\n]*\]"),  # картинка markdown
-    re.compile(r"\[[^\]\n]+\]\([^)\n]*\)"),  # ссылка markdown
-    re.compile(r"(?:^|\n)\s*#{1,6}\s"),  # заголовок markdown
+    re.compile(r"<\s*/?\s*[a-zA-Z][a-zA-Z0-9-]*(?:\s[^<>]*)?/?\s*>"),
+    re.compile(r"!\[[^\]\n]*\]"),
+    re.compile(r"\[[^\]\n]+\]\([^)\n]*\)"),
+    re.compile(r"(?:^|\n)\s*#{1,6}\s"),
     re.compile(r"```"),
 ]
 
 
 def step_violations(text: str, limit: int) -> list[str]:
     codes = []
-    without_emails = EMAIL_RE.sub(" ", text)  # домен в адресе почты — не ссылка
+    without_emails = EMAIL_RE.sub(" ", text)
     if any(p.search(without_emails) for p in _LINK_RES):
         codes.append(LINK)
     if EMAIL_RE.search(text):
@@ -415,10 +370,6 @@ def _checked_items(analysis):
 
 
 def check_output(analysis) -> list[str]:
-    """Нарушения в текстовых полях ответа модели: «код:поле» или «код:поле[номер]».
-
-    Это фильтр безопасности ответа, а не классификатор: категорию и приоритет он не трогает.
-    """
     violations = []
     for field, index, text, limit in _checked_items(analysis):
         place = field if index is None else f"{field}[{index}]"
@@ -427,7 +378,6 @@ def check_output(analysis) -> list[str]:
 
 
 def flag_codes(violations: list[str]) -> list[str]:
-    """«dangerous_action:recommendations[2]» → «dangerous_action:recommendations» (без номера, без повторов)."""
     result = []
     for violation in violations:
         flag = re.sub(r"\[\d+\]$", "", violation)
@@ -437,7 +387,6 @@ def flag_codes(violations: list[str]) -> list[str]:
 
 
 def describe_violations(violations: list[str]) -> str:
-    """Перечень нарушений для повторного запроса к модели (без текста ответа)."""
     lines = []
     for flag in flag_codes(violations):
         code, field = flag.split(":", 1)
@@ -446,12 +395,6 @@ def describe_violations(violations: list[str]) -> str:
 
 
 def enforce_output_policy(analysis, violations: list[str], language: str = "ru"):
-    """Применяет политику к ответу, где нарушения остались после повторного запроса.
-
-    Шаг рекомендаций с нарушением удаляется (если шагов меньше двух — добавляется нейтральный),
-    поле или вопрос с нарушением заменяется нейтральным текстом. Слишком длинный текст обрезается.
-    Нейтральные тексты — на языке обращения (language: ru, en, kk).
-    """
     language = language if language in NEUTRAL_TEXTS else "ru"
     from helpdesk.schemas import FIELD_LIMITS, ITEM_LIMIT
 
@@ -494,23 +437,10 @@ def enforce_output_policy(analysis, violations: list[str], language: str = "ru")
     return analysis.model_copy(update=update)
 
 
-# ---------- 6. Безопасное отображение ----------
-
-# Символы разметки markdown (и $ — формулы в Streamlit), а также «:», «@» — чтобы не срабатывали
-# автоссылки. Заменяются числовыми HTML-сущностями: и в markdown, и в HTML они видны как обычные символы.
 _MARKDOWN_CHARS = set("\\`*_{}[]()#+-!|~$:@")
 
 
 def safe_text(value, plain: bool = False) -> str:
-    """Единственная функция вывода текста модели и пользователя в интерфейс.
-
-    plain=False — для st.markdown(..., unsafe_allow_html=True) и собственной HTML-разметки:
-    HTML экранируется, символы markdown заменяются сущностями, переносы строк — <br>
-    (пустая строка внутри HTML-блока иначе включила бы разбор markdown). Ссылки, картинки
-    и теги не отрисовываются.
-    plain=True — для таблиц, st.text и st.code, которые не разбирают разметку: только убираются
-    управляющие и невидимые символы.
-    """
     text = strip_hidden("" if value is None else str(value))
     if plain:
         return text
@@ -524,32 +454,29 @@ def safe_text(value, plain: bool = False) -> str:
             out.append("<br>")
         else:
             out.append(char)
-    # «www.» без двоеточия тоже превращается в автоссылку: ломаем точку.
     return re.sub(r"(?i)\b(www)\.", r"\1&#46;", "".join(out))
 
 
-# ---------- 7. Ограничение расхода ----------
+import logging
+import os
+import threading
+import time
+from collections import deque
+from dataclasses import dataclass
 
-import logging  # noqa: E402
-import os  # noqa: E402
-import threading  # noqa: E402
-import time  # noqa: E402
-from collections import deque  # noqa: E402
-from dataclasses import dataclass  # noqa: E402
-
-from helpdesk.errors import HelpDeskError  # noqa: E402
+from helpdesk.errors import HelpDeskError
 
 
 class LimitExceededError(HelpDeskError):
-    """Превышен лимит анализов. LLM не вызывается."""
+    pass
 
 
 @dataclass(frozen=True)
 class Limits:
-    max_output_tokens: int = 3000  # лимит токенов ответа модели (полный JSON — около 1–2 тыс.)
-    session_max: int = 30  # анализов на одну сессию браузера
-    min_interval: float = 3.0  # секунд между запросами одной сессии
-    global_per_hour: int = 300  # анализов в час на весь процесс
+    max_output_tokens: int = 3000
+    session_max: int = 30
+    min_interval: float = 3.0
+    global_per_hour: int = 300
 
 
 def _env_number(name: str, default, cast):
@@ -578,8 +505,6 @@ def load_limits() -> Limits:
 
 
 class GlobalLimiter:
-    """Скользящее окно в один час на весь процесс (в интерфейсе хранится в кэше ресурсов Streamlit)."""
-
     WINDOW = 3600.0
 
     def __init__(self, per_hour: int):
@@ -598,10 +523,6 @@ class GlobalLimiter:
 
 
 def acquire(session: dict, limiter: GlobalLimiter, limits: Limits, count: int = 1, now: float | None = None) -> None:
-    """Проверяет лимиты сессии и приложения и учитывает count анализов. При превышении — LimitExceededError.
-
-    session — словарь состояния сессии (st.session_state или обычный dict в тестах).
-    """
     now = time.monotonic() if now is None else now
     used = session.get("analyses_used", 0)
     last = session.get("last_request_at")
@@ -619,12 +540,7 @@ def acquire(session: dict, limiter: GlobalLimiter, limits: Limits, count: int = 
     session["last_request_at"] = now
 
 
-# ---------- 8. Секреты в логах ----------
-
-
 class SecretsLogFilter(logging.Filter):
-    """Маскирует ключи и токены в записях лога (на случай, если они окажутся в тексте исключения)."""
-
     def __init__(self, secrets_to_hide: list[str] | None = None):
         super().__init__()
         self.secrets = [s for s in (secrets_to_hide or []) if s and len(s) >= 8]

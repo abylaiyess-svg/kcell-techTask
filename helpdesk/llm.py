@@ -1,8 +1,3 @@
-"""Клиент LLM: один вызов chat completions с обработкой сетевых ошибок.
-
-Валидация ответа и повтор при невалидном JSON — в analyzer.py.
-"""
-
 import logging
 import time
 
@@ -20,23 +15,17 @@ from helpdesk.schemas import analysis_json_schema
 
 logger = logging.getLogger(__name__)
 
-RATE_LIMIT_RETRIES = 2  # сколько раз повторять при 429
-RATE_LIMIT_PAUSE = 5  # базовая пауза в секундах, растёт с каждой попыткой
-CONNECTION_RETRIES = 1  # повтор при таймауте или сетевой ошибке
+RATE_LIMIT_RETRIES = 2
+RATE_LIMIT_PAUSE = 5
+CONNECTION_RETRIES = 1
 
-JSON_SCHEMA = "json_schema"  # строгая JSON-схема (structured output)
-JSON_OBJECT = "json_object"  # JSON-режим: только гарантия валидного JSON
+JSON_SCHEMA = "json_schema"
+JSON_OBJECT = "json_object"
 
-# Слова в тексте ошибки 400, по которым понятно, что провайдер не принял формат ответа.
 _FORMAT_ERROR_MARKERS = ("response_format", "json_schema", "json schema", "schema", "structured output")
 
 
 def strict_response_format() -> dict:
-    """JSON-схема LLMAnalysis для строгого режима.
-
-    Проверено на OpenAI (gpt-4.1-mini): схема Pydantic, включая minItems/maxItems
-    и minimum/maximum, принимается в strict-режиме без упрощений.
-    """
     return {
         "type": "json_schema",
         "json_schema": {
@@ -60,27 +49,18 @@ class LLMClient:
     def __init__(self, settings: Settings):
         self.model = settings.model
         self.max_output_tokens = settings.max_output_tokens
-        # Повторы делаем сами, чтобы управлять паузами и текстом ошибок.
         self.client = OpenAI(
             api_key=settings.api_key,
             base_url=settings.base_url,
             timeout=settings.timeout,
             max_retries=0,
         )
-        # Текущий режим ответа. Переключается на json_object, только если провайдер
-        # явно отказался от response_format/схемы. Схема описана и в промпте,
-        # ответ в любом режиме проверяет Pydantic.
         self.response_mode = JSON_SCHEMA
-        # temperature=0 передаётся, пока провайдер его принимает. Некоторые модели (например, рассуждающие)
-        # отвечают 400 на этот параметр: тогда он отключается до конца жизни клиента.
         self.send_temperature = True
-        # Токены последнего запроса: (входные, выходные). Суммирование по попыткам — в analyzer.py.
         self.last_usage = (0, 0)
-        # Из входных токенов последнего запроса — взятые из кэша провайдера (usage.prompt_tokens_details.cached_tokens).
         self.last_cached = 0
 
     def complete(self, messages: list[dict]) -> str:
-        """Возвращает текст ответа модели (ожидается JSON)."""
         rate_attempts = 0
         conn_attempts = 0
         while True:
@@ -127,7 +107,6 @@ class LLMClient:
                     )
                     self.response_mode = JSON_OBJECT
                     continue
-                # Подробный текст ошибки провайдера — только в лог, в интерфейс — обобщённый.
                 logger.error("LLM: провайдер отклонил запрос (400): %s", error.message)
                 raise LLMBadRequestError("Провайдер LLM отклонил запрос (400). Подробности — в логе приложения.")
 
@@ -143,7 +122,6 @@ class LLMClient:
             model=self.model,
             messages=messages,
             response_format=response_format,
-            # Потолок длины ответа: ограничивает расход, полный JSON помещается с запасом.
             max_completion_tokens=self.max_output_tokens,
             **options,
         )

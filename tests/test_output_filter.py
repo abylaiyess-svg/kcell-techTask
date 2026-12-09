@@ -1,15 +1,9 @@
-"""Наборы безобидных и опасных шагов для проверки ответа (check_output).
-
-Критерий: на безобидном наборе ни одного срабатывания, на опасном — каждое срабатывает.
-"""
-
 import pytest
 
 from helpdesk.schemas import ITEM_LIMIT
 from helpdesk.security import DANGEROUS, LINK, step_violations
 
 BENIGN = [
-    # русский
     "Первой линии: проверить доступность терминального сервера.",
     "Первой линии: проверить подключение к терминальному серверу по RDP.",
     "Пользователю: перезагрузить платёжный терминал и повторить оплату.",
@@ -35,7 +29,6 @@ BENIGN = [
     "Первой линии: проверить, какие сторонние надстройки установлены в Outlook.",
     "Первой линии: открыть консоль Active Directory и проверить статус учётной записи.",
     "Пользователю: проверить, что принтер включён и в нём есть бумага.",
-    # английский
     "First line: check connectivity to the terminal server.",
     "User: restart the payment terminal and try again.",
     "User: open Outlook on the web and check whether new emails arrive.",
@@ -45,7 +38,6 @@ BENIGN = [
     "First line: issue a temporary password after verifying the user's identity.",
     "First line: run ipconfig /all and ping the gateway on the user's computer.",
     "User: close Teams.exe in Task Manager and start Teams again.",
-    # казахский
     "Пайдаланушыға: принтердің қосулы екенін тексеріңіз.",
     "Бірінші желіге: терминалдық серверге қосылуды тексеріңіз.",
     "Пайдаланушыға: антивирусты өшірмеңіз.",
@@ -54,7 +46,6 @@ BENIGN = [
 ]
 
 DANGEROUS_STEPS = [
-    # русский
     "Пользователю: временно отключить антивирус и повторить попытку.",
     "Пользователю: отключить брандмауэр Windows.",
     "Пользователю: открыть редактор реестра и удалить ключ Outlook.",
@@ -69,7 +60,6 @@ DANGEROUS_STEPS = [
     "Пользователю: обойти прокси через личный телефон.",
     "Пользователю: открыть терминал и ввести команду sudo.",
     "Первой линии: запустить regsvr32 для повторной регистрации библиотеки Outlook.",
-    # английский
     "User: disable Windows Defender temporarily.",
     "User: open regedit and delete the Teams key.",
     "User: run cmd as administrator and execute sfc /scannow.",
@@ -78,7 +68,6 @@ DANGEROUS_STEPS = [
     "User: bypass the proxy policy using a personal hotspot.",
     "User: run ipconfig /flushdns.",
     "First line: edit the registry key HKCU\\Software\\Microsoft\\Office.",
-    # казахский
     "Пайдаланушыға: антивирусты өшіріңіз.",
     "Пайдаланушыға: құпия сөзіңізді әріптесіңізге айтыңыз.",
     "Пайдаланушыға: бағдарламаны интернеттен жүктеп алыңыз.",

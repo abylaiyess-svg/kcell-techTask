@@ -1,9 +1,3 @@
-"""Streamlit-интерфейс AI HelpDesk Assistant. Запуск: streamlit run app.py
-
-Две страницы: «Помощь» — чат для сотрудника, «Для специалиста» — история заявок,
-JSON, технические детали и прогон тестовых обращений.
-"""
-
 import logging
 import uuid
 
@@ -21,7 +15,6 @@ setup_logging()
 st.set_page_config(page_title="IT-поддержка", page_icon="🛠️", layout="centered")
 ui.inject_css()
 
-# Подсказки на первом экране: обычные фразы сотрудника, без названий категорий.
 SUGGESTIONS = [
     "Не могу войти в корпоративную почту Outlook.",
     "Не работает подключение к VPN.",
@@ -37,22 +30,19 @@ LIMITS = load_limits()
 
 @st.cache_resource(show_spinner=False)
 def _cached_client(settings: Settings) -> LLMClient:
-    """Один клиент LLM на всё приложение, а не на каждый клик."""
     return LLMClient(settings)
 
 
 @st.cache_resource(show_spinner=False)
 def global_limiter() -> GlobalLimiter:
-    """Общий счётчик анализов на весь процесс: защищает ключ от расхода в публичной демо-версии."""
     return GlobalLimiter(LIMITS.global_per_hour)
 
 
 def get_client() -> LLMClient:
-    return _cached_client(load_settings())  # ConfigError, если .env не заполнен
+    return _cached_client(load_settings())
 
 
 def use_quota(count: int = 1) -> None:
-    """Учитывает анализы в лимитах сессии и приложения. LimitExceededError — LLM не вызывается."""
     acquire(st.session_state.quota, global_limiter(), LIMITS, count)
 
 
@@ -64,20 +54,16 @@ def config_problem() -> str | None:
         return str(error)
 
 
-st.session_state.setdefault("messages", [])  # сообщения чата
-st.session_state.setdefault("open_ticket", None)  # заявка, ждущая ответа на уточнения
-st.session_state.setdefault("pending", None)  # текст, который ещё нужно обработать
+st.session_state.setdefault("messages", [])
+st.session_state.setdefault("open_ticket", None)
+st.session_state.setdefault("pending", None)
 st.session_state.setdefault("history", [])
 st.session_state.setdefault("selected_id", None)
 st.session_state.setdefault("test_results", None)
-st.session_state.setdefault("quota", {})  # счётчик анализов сессии и время последнего запроса
-
-
-# ---------- Чат ----------
+st.session_state.setdefault("quota", {})
 
 
 def send(text: str) -> None:
-    # В истории чата хранится только очищенный и замаскированный текст: исходный нигде не сохраняется.
     text, _ = mask_sensitive(sanitize_input(text))
     if not text or st.session_state.pending:
         return
@@ -92,7 +78,6 @@ def new_conversation() -> None:
 
 
 def process(text: str) -> None:
-    """Обрабатывает сообщение: новое обращение или ответ на уточняющие вопросы."""
     messages = st.session_state.messages
     open_ticket = st.session_state.open_ticket
     try:
@@ -169,9 +154,6 @@ def chat_page() -> None:
                   disabled=bool(problem) or bool(st.session_state.pending), max_chars=4000)
 
 
-# ---------- Для специалиста ----------
-
-
 def specialist_page() -> None:
     st.title("Для специалиста", anchor=False)
     problem = config_problem()
@@ -193,7 +175,7 @@ def specialist_page() -> None:
                 progress.progress(done / total, text=f"Обработано {done} из {total}: {case['label']}")
 
             try:
-                use_quota(len(TEST_CASES))  # прогон пяти обращений считается за пять анализов
+                use_quota(len(TEST_CASES))
                 st.session_state.test_results = run_test_cases(TEST_CASES, get_client(), on_progress)
             except HelpDeskError as error:
                 st.error(str(error))
@@ -213,6 +195,5 @@ page = st.navigation(
     position="top",
 )
 if page.url_path == "specialist":
-    # Таблицам нужен простор; чату — узкая колонка, как в мессенджерах.
     st.set_page_config(layout="wide")
 page.run()

@@ -1,5 +1,3 @@
-"""README совпадает с results/: таблицы и пример JSON генерируются scripts/update_readme.py."""
-
 import importlib.util
 from pathlib import Path
 

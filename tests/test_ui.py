@@ -1,11 +1,9 @@
-"""Тест разбора рекомендаций на шаги пользователя и первой линии."""
-
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from helpdesk.ui import split_recommendations  # noqa: E402
+from helpdesk.ui import split_recommendations
 
 
 def test_split_recommendations_russian():
