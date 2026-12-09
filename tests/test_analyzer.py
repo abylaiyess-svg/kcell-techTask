@@ -30,13 +30,19 @@ VALID_ANSWER = {
 class FakeClient:
     """Возвращает заранее заданные ответы по очереди и считает вызовы."""
 
+    model = "fake-model"
+    response_mode = "json_schema"
+
     def __init__(self, *answers: str):
         self.answers = list(answers)
         self.calls: list[list[dict]] = []
 
     def complete(self, messages: list[dict]) -> str:
         self.calls.append(messages)
-        return self.answers.pop(0)
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
 
 def test_valid_answer_becomes_ticket_card():
@@ -92,3 +98,128 @@ def test_markdown_wrapped_json_is_accepted():
     raw = "```json\n" + json.dumps(VALID_ANSWER, ensure_ascii=False) + "\n```"
     card = analyze_ticket("Не работает подключение к VPN.", client=FakeClient(raw))
     assert card.category.value == "Network / VPN"
+
+
+# --- Доработки ТЗ №2 ---
+
+
+def test_clarification_flag_without_questions_triggers_retry():
+    inconsistent = dict(VALID_ANSWER, clarifying_questions=[])
+    client = FakeClient(
+        json.dumps(inconsistent, ensure_ascii=False), json.dumps(VALID_ANSWER, ensure_ascii=False)
+    )
+    card = analyze_ticket("Не работает подключение к VPN.", client=client)
+
+    assert len(client.calls) == 2
+    assert "clarifying_questions" in client.calls[1][-1]["content"]
+    assert card.attempts == 2
+
+
+def test_clarification_flag_without_questions_fails_validation():
+    with pytest.raises(ValidationError):
+        LLMAnalysis.model_validate(dict(VALID_ANSWER, clarifying_questions=[]))
+    with pytest.raises(ValidationError):
+        LLMAnalysis.model_validate(dict(VALID_ANSWER, needs_clarification=False, confidence=0.9))
+    with pytest.raises(ValidationError):
+        LLMAnalysis.model_validate(dict(VALID_ANSWER, summary="   "))
+
+
+def test_clarifications_are_sent_and_saved():
+    client = FakeClient(json.dumps(VALID_ANSWER, ensure_ascii=False))
+    card = analyze_ticket(
+        "Не работает подключение к VPN.",
+        clarifications="Только у меня, ошибка 809.",
+        client=client,
+    )
+
+    user_message = client.calls[0][-1]["content"]
+    assert "Не работает подключение к VPN." in user_message
+    assert "Уточнения пользователя" in user_message
+    assert "Только у меня, ошибка 809." in user_message
+    assert card.clarifications == "Только у меня, ошибка 809."
+    assert card.original_text == "Не работает подключение к VPN."
+
+
+def test_card_metadata_is_filled():
+    client = FakeClient(json.dumps(VALID_ANSWER, ensure_ascii=False))
+    card = analyze_ticket("Не работает подключение к VPN.", client=client)
+
+    assert card.model == "fake-model"
+    assert card.response_mode == "json_schema"
+    assert card.latency_ms >= 0
+    assert card.attempts == 1
+    assert card.clarifications is None
+
+
+def _bad_request(message: str):
+    import openai
+
+    # Создаём исключение SDK без HTTP-ответа: клиент использует только error.message,
+    # а конструктор зависит от внутренней HTTP-библиотеки SDK.
+    error = openai.BadRequestError.__new__(openai.BadRequestError)
+    Exception.__init__(error, message)
+    error.message = message
+    return error
+
+
+def _real_client_with(side_effects):
+    """Настоящий LLMClient, у которого подменён вызов API."""
+    from helpdesk.config import Settings
+    from helpdesk.llm import LLMClient
+
+    client = LLMClient(Settings(api_key="test", model="test-model", base_url=None, timeout=5))
+    calls = []
+
+    def fake_create(**kwargs):
+        calls.append(kwargs["response_format"]["type"])
+        effect = side_effects.pop(0)
+        if isinstance(effect, Exception):
+            raise effect
+        return effect
+
+    client.client.chat.completions.create = fake_create
+    return client, calls
+
+
+def test_unrelated_400_does_not_switch_mode():
+    from helpdesk.errors import LLMBadRequestError
+
+    client, calls = _real_client_with([_bad_request("Invalid value for 'messages': too long")])
+    with pytest.raises(LLMBadRequestError):
+        client.complete([{"role": "user", "content": "x"}])
+    assert client.response_mode == "json_schema"
+    assert calls == ["json_schema"]
+
+
+def test_format_400_switches_to_json_mode(caplog):
+    from types import SimpleNamespace
+
+    ok = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="{}"))])
+    client, calls = _real_client_with(
+        [_bad_request("response_format json_schema is not supported by this model"), ok]
+    )
+    with caplog.at_level("WARNING"):
+        assert client.complete([{"role": "user", "content": "x"}]) == "{}"
+    assert client.response_mode == "json_object"
+    assert calls == ["json_schema", "json_object"]
+    assert any(record.levelname == "WARNING" for record in caplog.records)
+
+
+def test_run_test_cases_continues_after_error():
+    from helpdesk.analyzer import run_test_cases
+    from helpdesk.errors import LLMConnectionError
+
+    cases = [
+        {"id": 1, "text": "Не работает подключение к VPN.", "expected": "Network / VPN"},
+        {"id": 2, "text": "Не работает подключение к VPN.", "expected": "Network / VPN"},
+        {"id": 3, "text": "Не работает подключение к VPN.", "expected": "Email / Outlook"},
+    ]
+    answer = json.dumps(VALID_ANSWER, ensure_ascii=False)
+    client = FakeClient(answer, LLMConnectionError("нет сети"), answer)
+    progress = []
+    rows = run_test_cases(cases, client, on_progress=lambda done, total, case: progress.append(done))
+
+    assert [row["error"] is None for row in rows] == [True, False, True]
+    assert rows[1]["error"] == "нет сети"
+    assert [row["match"] for row in rows] == [True, False, False]
+    assert progress == [1, 2, 3]
