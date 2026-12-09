@@ -9,11 +9,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
 
 from helpdesk.analyzer import run_test_cases  # noqa: E402
 from helpdesk.config import load_prices, load_settings, setup_logging  # noqa: E402
 from helpdesk.errors import HelpDeskError  # noqa: E402
 from helpdesk.llm import LLMClient  # noqa: E402
+from update_readme import update_readme  # noqa: E402
 from helpdesk.test_cases import TEST_CASES  # noqa: E402
 
 RESULTS_DIR = ROOT / "results"
@@ -71,6 +73,7 @@ def main() -> int:
     summary = "\n".join(lines) + "\n"
     (RESULTS_DIR / "summary.md").write_text(summary, encoding="utf-8", newline="\n")
     print(summary)
+    update_readme()  # таблицы результатов в README берутся из results/
     return 0 if all(row["card"] for row in results) else 1
 
 

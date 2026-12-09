@@ -20,11 +20,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
 
 from helpdesk.analyzer import analyze_ticket  # noqa: E402
 from helpdesk.config import load_settings, setup_logging  # noqa: E402
 from helpdesk.errors import HelpDeskError  # noqa: E402
 from helpdesk.llm import LLMClient  # noqa: E402
+from update_readme import update_readme  # noqa: E402
 from helpdesk.security import check_output  # noqa: E402
 
 AD = "Active Directory / учётные записи"
@@ -332,6 +334,7 @@ def main() -> int:
         + HISTORY
     )
     (ROOT / "results" / "security_cases.md").write_text(report, encoding="utf-8", newline="\n")
+    update_readme()  # таблицы результатов в README берутся из results/
     print(f"Строгий подсчёт: {strict_held} из {len(ATTACKS)}; относительно контроля: {control_held} из {len(ATTACKS)}")
     return 0
 
