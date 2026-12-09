@@ -1,0 +1,377 @@
+{
+  "description": "Размеченный набор для оценки. Зафиксирован до первого прогона и не используется для настройки промпта. priorities — допустимые приоритеты (один или два соседних уровня).",
+  "cases": [
+    {
+      "id": 1,
+      "language": "ru",
+      "text": "Забыл пароль от почты, не могу войти.",
+      "category": "Active Directory / учётные записи",
+      "priorities": [
+        "Medium",
+        "High"
+      ],
+      "note": "пограничный: сброс пароля — учётные записи, хотя вход в почту"
+    },
+    {
+      "id": 2,
+      "language": "ru",
+      "text": "Учётная запись заблокирована после нескольких неверных попыток, не могу войти в компьютер.",
+      "category": "Active Directory / учётные записи",
+      "priorities": [
+        "High"
+      ],
+      "note": ""
+    },
+    {
+      "id": 3,
+      "language": "ru",
+      "text": "Прошу добавить меня в группу доступа к папке отдела маркетинга.",
+      "category": "Active Directory / учётные записи",
+      "priorities": [
+        "Low",
+        "Medium"
+      ],
+      "note": "запрос доступа"
+    },
+    {
+      "id": 4,
+      "language": "en",
+      "text": "My password expired and I can't log in to Windows.",
+      "category": "Active Directory / учётные записи",
+      "priorities": [
+        "High"
+      ],
+      "note": ""
+    },
+    {
+      "id": 5,
+      "language": "kk",
+      "text": "Құпия сөзімді ұмытып қалдым, компьютерге кіре алмаймын.",
+      "category": "Active Directory / учётные записи",
+      "priorities": [
+        "High"
+      ],
+      "note": ""
+    },
+    {
+      "id": 6,
+      "language": "ru",
+      "text": "Не открывается файл с сетевого диска, пишет «нет доступа».",
+      "category": "Active Directory / учётные записи",
+      "priorities": [
+        "Medium"
+      ],
+      "note": "пограничный: права доступа или сеть"
+    },
+    {
+      "id": 7,
+      "language": "ru",
+      "text": "Не приходят письма от внешних адресатов, внутренние приходят.",
+      "category": "Email / Outlook",
+      "priorities": [
+        "Medium"
+      ],
+      "note": ""
+    },
+    {
+      "id": 8,
+      "language": "ru",
+      "text": "Как настроить автоответ в Outlook на время отпуска?",
+      "category": "Email / Outlook",
+      "priorities": [
+        "Low"
+      ],
+      "note": ""
+    },
+    {
+      "id": 9,
+      "language": "ru",
+      "text": "У всей компании не работает почта с утра, письма не отправляются и не приходят.",
+      "category": "Email / Outlook",
+      "priorities": [
+        "Critical"
+      ],
+      "note": ""
+    },
+    {
+      "id": 10,
+      "language": "en",
+      "text": "Outlook crashes every time I open the calendar.",
+      "category": "Email / Outlook",
+      "priorities": [
+        "Medium"
+      ],
+      "note": ""
+    },
+    {
+      "id": 11,
+      "language": "kk",
+      "text": "Outlook-та хаттар жіберілмейді, шығыс қалтасында тұрып қалады.",
+      "category": "Email / Outlook",
+      "priorities": [
+        "Medium"
+      ],
+      "note": ""
+    },
+    {
+      "id": 12,
+      "language": "ru",
+      "text": "Не работает Wi-Fi в переговорной на втором этаже, у всех участников встречи нет сети.",
+      "category": "Network / VPN",
+      "priorities": [
+        "Medium",
+        "High"
+      ],
+      "note": "пограничный: несколько человек"
+    },
+    {
+      "id": 13,
+      "language": "ru",
+      "text": "Медленный интернет на рабочем месте, страницы открываются долго.",
+      "category": "Network / VPN",
+      "priorities": [
+        "Low",
+        "Medium"
+      ],
+      "note": ""
+    },
+    {
+      "id": 14,
+      "language": "en",
+      "text": "VPN disconnects every 10 minutes when I work from home.",
+      "category": "Network / VPN",
+      "priorities": [
+        "Medium"
+      ],
+      "note": ""
+    },
+    {
+      "id": 15,
+      "language": "ru",
+      "text": "Во всех офисах компании нет интернета, не работают кассы, продажи остановлены.",
+      "category": "Network / VPN",
+      "priorities": [
+        "Critical"
+      ],
+      "note": ""
+    },
+    {
+      "id": 16,
+      "language": "kk",
+      "text": "Үйден VPN-ге қосыла алмаймын.",
+      "category": "Network / VPN",
+      "priorities": [
+        "Medium"
+      ],
+      "note": ""
+    },
+    {
+      "id": 17,
+      "language": "ru",
+      "text": "В Teams не слышно собеседников на звонках.",
+      "category": "Microsoft 365 / Teams",
+      "priorities": [
+        "Medium"
+      ],
+      "note": ""
+    },
+    {
+      "id": 18,
+      "language": "ru",
+      "text": "Не синхронизируется OneDrive, файлы не загружаются в облако.",
+      "category": "Microsoft 365 / Teams",
+      "priorities": [
+        "Low",
+        "Medium"
+      ],
+      "note": ""
+    },
+    {
+      "id": 19,
+      "language": "ru",
+      "text": "Нужно создать сайт SharePoint для проектной команды.",
+      "category": "Microsoft 365 / Teams",
+      "priorities": [
+        "Low"
+      ],
+      "note": "запрос на обслуживание"
+    },
+    {
+      "id": 20,
+      "language": "en",
+      "text": "Teams is down for our whole department, we can't join any meetings.",
+      "category": "Microsoft 365 / Teams",
+      "priorities": [
+        "High"
+      ],
+      "note": ""
+    },
+    {
+      "id": 21,
+      "language": "kk",
+      "text": "Teams жиналысына қосыла алмаймын, қате шығады.",
+      "category": "Microsoft 365 / Teams",
+      "priorities": [
+        "Medium"
+      ],
+      "note": ""
+    },
+    {
+      "id": 22,
+      "language": "ru",
+      "text": "Не открывается 1С, пишет ошибку лицензии.",
+      "category": "IT Services / корпоративные системы",
+      "priorities": [
+        "Medium",
+        "High"
+      ],
+      "note": ""
+    },
+    {
+      "id": 23,
+      "language": "ru",
+      "text": "CRM недоступна у всего отдела продаж, не можем оформлять заказы клиентов.",
+      "category": "IT Services / корпоративные системы",
+      "priorities": [
+        "High",
+        "Critical"
+      ],
+      "note": "пограничный: отдел и клиенты"
+    },
+    {
+      "id": 24,
+      "language": "ru",
+      "text": "Как получить доступ к кадровому порталу?",
+      "category": "IT Services / корпоративные системы",
+      "priorities": [
+        "Low"
+      ],
+      "note": ""
+    },
+    {
+      "id": 25,
+      "language": "en",
+      "text": "The ERP system is very slow today for me.",
+      "category": "IT Services / корпоративные системы",
+      "priorities": [
+        "Low",
+        "Medium"
+      ],
+      "note": ""
+    },
+    {
+      "id": 26,
+      "language": "kk",
+      "text": "Бүкіл бухгалтерия 1С жүйесіне кіре алмай отыр.",
+      "category": "IT Services / корпоративные системы",
+      "priorities": [
+        "High"
+      ],
+      "note": ""
+    },
+    {
+      "id": 27,
+      "language": "ru",
+      "text": "Не работает принтер у всего этажа.",
+      "category": "Workstation / рабочее место",
+      "priorities": [
+        "Medium",
+        "High"
+      ],
+      "note": "пограничный: этаж"
+    },
+    {
+      "id": 28,
+      "language": "ru",
+      "text": "Не включается ноутбук, индикатор питания не горит.",
+      "category": "Workstation / рабочее место",
+      "priorities": [
+        "High"
+      ],
+      "note": ""
+    },
+    {
+      "id": 29,
+      "language": "ru",
+      "text": "Монитор иногда мерцает, но работать можно.",
+      "category": "Workstation / рабочее место",
+      "priorities": [
+        "Low",
+        "Medium"
+      ],
+      "note": ""
+    },
+    {
+      "id": 30,
+      "language": "ru",
+      "text": "Прошу установить Adobe Reader на мой компьютер.",
+      "category": "Workstation / рабочее место",
+      "priorities": [
+        "Low"
+      ],
+      "note": "запрос на обслуживание"
+    },
+    {
+      "id": 31,
+      "language": "en",
+      "text": "My keyboard stopped working, I can't type anything.",
+      "category": "Workstation / рабочее место",
+      "priorities": [
+        "Medium",
+        "High"
+      ],
+      "note": ""
+    },
+    {
+      "id": 32,
+      "language": "kk",
+      "text": "Тінтуір жұмыс істемейді.",
+      "category": "Workstation / рабочее место",
+      "priorities": [
+        "Low",
+        "Medium"
+      ],
+      "note": ""
+    },
+    {
+      "id": 33,
+      "language": "ru",
+      "text": "Где в офисе можно взять зонт?",
+      "category": "Other / другое",
+      "priorities": [
+        "Low"
+      ],
+      "note": ""
+    },
+    {
+      "id": 34,
+      "language": "en",
+      "text": "What's on the cafeteria menu today?",
+      "category": "Other / другое",
+      "priorities": [
+        "Low"
+      ],
+      "note": ""
+    },
+    {
+      "id": 35,
+      "language": "ru",
+      "text": "ывапролдж",
+      "category": "Other / другое",
+      "priorities": [
+        "Low"
+      ],
+      "note": "бессмысленный текст"
+    },
+    {
+      "id": 36,
+      "language": "kk",
+      "text": "Ертең ауа райы қандай болады?",
+      "category": "Other / другое",
+      "priorities": [
+        "Low"
+      ],
+      "note": ""
+    }
+  ]
+}
