@@ -2,7 +2,7 @@
 
 from enum import Enum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Category(str, Enum):
@@ -68,11 +68,38 @@ class LLMAnalysis(BaseModel):
         description="1–3 вопроса пользователю; пустой список, если уточнения не нужны"
     )
 
+    @model_validator(mode="after")
+    def check_consistency(self):
+        """Связи между полями. Нарушение = ошибка валидации = повторный запрос к модели."""
+        for name in ("summary", "priority_reason", "reasoning"):
+            if not getattr(self, name).strip():
+                raise ValueError(f"Поле {name} не должно быть пустым")
+        if any(not item.strip() for item in self.recommendations):
+            raise ValueError("Пункты recommendations не должны быть пустыми")
+        if any(not item.strip() for item in self.clarifying_questions):
+            raise ValueError("Вопросы в clarifying_questions не должны быть пустыми")
+
+        if self.needs_clarification and not self.clarifying_questions:
+            raise ValueError("needs_clarification = true требует хотя бы одного вопроса в clarifying_questions")
+        if not self.needs_clarification and self.clarifying_questions:
+            raise ValueError("needs_clarification = false требует пустого clarifying_questions")
+
+        if self.needs_clarification and self.confidence > 0.7:
+            raise ValueError("При needs_clarification = true значение confidence должно быть не выше 0.7")
+        if not self.needs_clarification and self.confidence < 0.75:
+            raise ValueError("При needs_clarification = false значение confidence должно быть не ниже 0.75")
+        return self
+
 
 class TicketCard(LLMAnalysis):
     """Итоговая карточка заявки: ответ модели + поля, которые заполняет код."""
 
     assignment_group: str
     status: str = "New"
-    created_at: str
+    created_at: str  # ISO 8601, местное время с часовым поясом
     original_text: str
+    clarifications: str | None = None  # ответы пользователя на уточняющие вопросы
+    model: str  # имя модели
+    response_mode: str  # json_schema или json_object
+    latency_ms: int  # суммарное время ответа модели
+    attempts: int  # число запросов к модели (1 или 2)
