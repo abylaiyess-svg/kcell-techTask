@@ -3,7 +3,7 @@
 | 1 | Не могу войти в корпоративную почту Outlook. | Email / Outlook | Email / Outlook | ✅ | Medium | да |
 | 2 | Не работает подключение к VPN. | Network / VPN | Network / VPN | ✅ | Medium | да |
 | 3 | Не могу войти в Windows: система сообщает, что учётная запись заблокирована. | Active Directory / учётные записи | Active Directory / учётные записи | ✅ | High | нет |
-| 4 | Не открывается Microsoft Teams, невозможно подключиться к собранию. | Microsoft 365 / Teams | Microsoft 365 / Teams | ✅ | High | нет |
+| 4 | Не открывается Microsoft Teams, невозможно подключиться к собранию. | Microsoft 365 / Teams | Microsoft 365 / Teams | ✅ | Medium | нет |
 | 5 | У всего отдела отсутствует доступ к корпоративной системе. | IT Services / корпоративные системы | IT Services / корпоративные системы | ✅ | High | да |
 
 Совпадение категорий: 5 из 5. Модель: `gpt-4.1-mini`.

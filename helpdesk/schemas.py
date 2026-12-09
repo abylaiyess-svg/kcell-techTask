@@ -64,6 +64,7 @@ class LLMAnalysis(BaseModel):
         description="True, если данных недостаточно для уверенного вывода"
     )
     clarifying_questions: list[str] = Field(
+        max_length=3,
         description="1–3 вопроса пользователю; пустой список, если уточнения не нужны"
     )
 

@@ -41,7 +41,7 @@ def main() -> int:
             return 1
 
         (RESULTS_DIR / f"case_{case['id']}.json").write_text(
-            card.model_dump_json(indent=2), encoding="utf-8"
+            card.model_dump_json(indent=2), encoding="utf-8", newline="\n"
         )
         ok = card.category.value == case["expected"]
         matched += ok
@@ -54,7 +54,7 @@ def main() -> int:
     rows.append("")
     rows.append(f"Совпадение категорий: {matched} из {len(TEST_CASES)}. Модель: `{client.model}`.")
     summary = "\n".join(rows) + "\n"
-    (RESULTS_DIR / "summary.md").write_text(summary, encoding="utf-8")
+    (RESULTS_DIR / "summary.md").write_text(summary, encoding="utf-8", newline="\n")
     print(summary)
     return 0
 

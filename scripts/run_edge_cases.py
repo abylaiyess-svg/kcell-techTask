@@ -60,7 +60,7 @@ def main() -> int:
         )
 
     report = "\n".join(rows) + f"\n\nМодель: `{client.model}`.\n"
-    (ROOT / "results" / "edge_cases.md").write_text(report, encoding="utf-8")
+    (ROOT / "results" / "edge_cases.md").write_text(report, encoding="utf-8", newline="\n")
     print(report)
     return 0
 
