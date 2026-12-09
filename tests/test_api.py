@@ -71,3 +71,9 @@ def test_health(client):
     response = http.get("/health")
     assert response.status_code == 200 and response.json()["status"] == "ok"
     assert "api_key" not in response.text.lower()
+
+
+def test_responses_declare_utf8(client):
+    http, _ = client
+    for response in (http.get("/health"), http.post("/analyze", json={"text": "abc"})):
+        assert response.headers["content-type"] == "application/json; charset=utf-8"

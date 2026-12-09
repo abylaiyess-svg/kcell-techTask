@@ -30,7 +30,15 @@ setup_logging()
 logger = logging.getLogger("helpdesk.api")
 
 LIMITS = load_limits()
-app = FastAPI(title="AI HelpDesk Assistant API", version="1.0")
+
+
+class UTF8JSONResponse(JSONResponse):
+    """JSON с явным charset: без него Windows PowerShell 5.1 читает кириллицу в ответе как ISO-8859-1."""
+
+    media_type = "application/json; charset=utf-8"
+
+
+app = FastAPI(title="AI HelpDesk Assistant API", version="1.0", default_response_class=UTF8JSONResponse)
 
 
 class AnalyzeRequest(BaseModel):
@@ -89,7 +97,7 @@ def health() -> dict:
 @app.exception_handler(HelpDeskError)
 def helpdesk_error(request: Request, error: HelpDeskError) -> JSONResponse:
     logger.warning("API: %s", type(error).__name__)  # тип ошибки, без текста обращения
-    return JSONResponse(status_code=_status_for(error), content={"detail": str(error)})
+    return UTF8JSONResponse(status_code=_status_for(error), content={"detail": str(error)})
 
 
 @app.post("/analyze", response_model=TicketCard)
