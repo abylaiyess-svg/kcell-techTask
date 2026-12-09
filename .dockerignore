@@ -1,0 +1,22 @@
+# Секреты: ключ не должен попасть в образ
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Служебное
+.git
+.github
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+*.log
+logs/
+.vscode/
+.idea/
+
+# Не нужно для работы приложения. results/ не исключается: отчёты прогонов остаются в образе вместе с кодом
+tests/
+docs/demo.gif

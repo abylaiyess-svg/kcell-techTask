@@ -1,0 +1,8 @@
+services:
+  helpdesk:
+    build: .
+    image: kcell-helpdesk
+    env_file: .env
+    ports:
+      - "8501:8501"
+    restart: unless-stopped
