@@ -35,6 +35,39 @@ def _read(name: str) -> str:
         return ""
 
 
+@dataclass
+class Prices:
+    """Цена за миллион токенов в долларах. None — цена не задана, стоимость не показывается."""
+
+    input_per_million: float | None = None
+    output_per_million: float | None = None
+
+    @property
+    def known(self) -> bool:
+        return self.input_per_million is not None and self.output_per_million is not None
+
+    def cost(self, prompt_tokens: int, completion_tokens: int) -> float | None:
+        if not self.known:
+            return None
+        return (prompt_tokens * self.input_per_million + completion_tokens * self.output_per_million) / 1_000_000
+
+
+def _price(name: str) -> float | None:
+    raw = _read(name)
+    if not raw:
+        return None
+    try:
+        return float(raw.replace(",", "."))
+    except ValueError:
+        raise ConfigError(f"{name} должен быть числом (цена за миллион токенов в долларах), сейчас: {raw!r}")
+
+
+def load_prices() -> Prices:
+    """Цены из окружения: LLM_PRICE_INPUT_PER_1M и LLM_PRICE_OUTPUT_PER_1M. В коде цены не хранятся."""
+    load_dotenv()
+    return Prices(_price("LLM_PRICE_INPUT_PER_1M"), _price("LLM_PRICE_OUTPUT_PER_1M"))
+
+
 def load_settings() -> Settings:
     load_dotenv()
 

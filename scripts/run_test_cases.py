@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from helpdesk.analyzer import run_test_cases  # noqa: E402
-from helpdesk.config import load_settings, setup_logging  # noqa: E402
+from helpdesk.config import load_prices, load_settings, setup_logging  # noqa: E402
 from helpdesk.errors import HelpDeskError  # noqa: E402
 from helpdesk.llm import LLMClient  # noqa: E402
 from helpdesk.test_cases import TEST_CASES  # noqa: E402
@@ -49,11 +49,25 @@ def main() -> int:
         )
 
     matched = sum(row["match"] for row in results)
+    cards = [row["card"] for row in results if row["card"]]
     lines.append("")
     lines.append(
         f"Совпадение категорий: {matched} из {len(results)}. "
         f"Модель: `{client.model}`, режим ответа: `{client.response_mode}`."
     )
+    if cards:
+        prompt = sum(card.prompt_tokens for card in cards) / len(cards)
+        completion = sum(card.completion_tokens for card in cards) / len(cards)
+        tokens_line = (
+            f"Токенов на обращение в среднем: {prompt + completion:.0f} "
+            f"(входные {prompt:.0f}, выходные {completion:.0f})."
+        )
+        prices = load_prices()
+        if prices.known:
+            cost = sum(prices.cost(card.prompt_tokens, card.completion_tokens) for card in cards) / len(cards)
+            tokens_line += f" Стоимость обращения в среднем: ${cost:.5f}."
+        lines.append("")
+        lines.append(tokens_line)
     summary = "\n".join(lines) + "\n"
     (RESULTS_DIR / "summary.md").write_text(summary, encoding="utf-8", newline="\n")
     print(summary)

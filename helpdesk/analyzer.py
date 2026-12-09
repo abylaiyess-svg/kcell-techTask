@@ -36,6 +36,8 @@ class AnalysisRun:
     latency_ms: int
     attempts: int
     security_flags: list[str] = field(default_factory=list)
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
 
 
 def prepare_text(text: str) -> tuple[str, str | None]:
@@ -101,7 +103,16 @@ def run_analysis(text: str, client: LLMClient, clarifications: str | None = None
     """
     messages = build_messages(text, clarifications)
     started = time.perf_counter()
-    raw = client.complete(messages)
+    tokens = [0, 0]
+
+    def call(request_messages: list[dict]) -> str:
+        answer = client.complete(request_messages)
+        prompt, completion = getattr(client, "last_usage", (0, 0))
+        tokens[0] += prompt
+        tokens[1] += completion
+        return answer
+
+    raw = call(messages)
     attempts = 1
     analysis, violations, feedback = None, [], None
     flags: list[str] = []
@@ -122,7 +133,7 @@ def run_analysis(text: str, client: LLMClient, clarifications: str | None = None
             {"role": "assistant", "content": raw},
             {"role": "user", "content": feedback},
         ]
-        raw = client.complete(retry_messages)
+        raw = call(retry_messages)
         attempts = 2
         try:
             analysis = _parse(raw)
@@ -143,7 +154,14 @@ def run_analysis(text: str, client: LLMClient, clarifications: str | None = None
     if violations:
         analysis = enforce_output_policy(analysis, violations)
     latency_ms = round((time.perf_counter() - started) * 1000)
-    return AnalysisRun(analysis=analysis, latency_ms=latency_ms, attempts=attempts, security_flags=flags)
+    return AnalysisRun(
+        analysis=analysis,
+        latency_ms=latency_ms,
+        attempts=attempts,
+        security_flags=flags,
+        prompt_tokens=tokens[0],
+        completion_tokens=tokens[1],
+    )
 
 
 def masked_types(*texts: str | None) -> list[str]:
@@ -178,6 +196,8 @@ def build_card(
         attempts=run.attempts,
         masked_data=masked_types(original_text, clarifications),
         security_flags=run.security_flags,
+        prompt_tokens=run.prompt_tokens,
+        completion_tokens=run.completion_tokens,
     )
 
 
@@ -198,7 +218,7 @@ def analyze_ticket(
     card = build_card(run, clean_text, client, clarifications)
     logger.info(
         "Обращение: длина=%d, уточнения=%s, скрыто=%s, категория=%s, приоритет=%s, уверенность=%.2f, "
-        "время=%d мс, попыток=%d, режим=%s, атака=%s, проверки=%s",
+        "время=%d мс, попыток=%d, токены=%d/%d, режим=%s, атака=%s, проверки=%s",
         len(clean_text),
         "да" if clarifications else "нет",
         ",".join(card.masked_data) or "нет",
@@ -207,6 +227,8 @@ def analyze_ticket(
         card.confidence,
         card.latency_ms,
         card.attempts,
+        card.prompt_tokens,
+        card.completion_tokens,
         card.response_mode,
         "да" if card.injection_suspected else "нет",
         ",".join(card.security_flags) or "нет",

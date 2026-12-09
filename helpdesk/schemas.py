@@ -141,3 +141,5 @@ class TicketCard(LLMAnalysis):
     attempts: int  # число запросов к модели (1 или 2)
     masked_data: list[str] = []  # типы данных, скрытых до отправки в LLM (пароль, ИИН, ...)
     security_flags: list[str] = []  # сработавшие проверки ответа: «код:поле»
+    prompt_tokens: int = 0  # входные токены, сумма по всем попыткам
+    completion_tokens: int = 0  # выходные токены, сумма по всем попыткам

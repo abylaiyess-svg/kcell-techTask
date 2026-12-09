@@ -5,6 +5,7 @@ from datetime import datetime
 import pandas as pd
 import streamlit as st
 
+from helpdesk.config import load_prices
 from helpdesk.schemas import TicketCard
 from helpdesk.security import safe_text
 
@@ -279,31 +280,50 @@ def render_ticket_details(card: TicketCard) -> None:
             st.markdown("**Уточнения пользователя**")
             st.text(safe_text(card.clarifications, plain=True))
     with tab_tech:
-        details = [
-            ("Модель", card.model),
-            ("Режим ответа", MODE_LABELS.get(card.response_mode, card.response_mode)),
-            ("Время ответа модели", f"{card.latency_ms / 1000:.1f} с"),
-            ("Попыток", str(card.attempts)),
-            ("Уверенность", f"{card.confidence:.0%}"),
-            ("Создана", format_time(card.created_at)),
-            ("Статус", card.status),
-            ("Попытка повлиять на результат", "да" if card.injection_suspected else "нет"),
-            ("Скрытые данные", ", ".join(card.masked_data) or "нет"),
-        ]
-        if card.security_flags:
-            details.append(("Сработавшие проверки ответа", ", ".join(card.security_flags)))
-        details = [(name, safe_text(value, plain=True)) for name, value in details]
-        st.table(pd.DataFrame(details, columns=["Параметр", "Значение"]), hide_index=True, hide_header=True)
+        render_tech_details(card)
     with tab_json:
-        card_json = card.model_dump_json(indent=2)
-        stamp = datetime.fromisoformat(card.created_at).strftime("%Y%m%d_%H%M%S")
-        st.download_button(
-            "Скачать JSON",
-            data=card_json.encode("utf-8"),
-            file_name=f"ticket_{stamp}.json",
-            mime="application/json",
-        )
-        st.code(card_json, language="json")
+        render_json(card, key="details")
+
+
+def format_cost(cost: float | None) -> str | None:
+    if cost is None:
+        return None
+    return f"${cost:.5f}" if cost < 0.01 else f"${cost:.4f}"
+
+
+def render_tech_details(card: TicketCard) -> None:
+    details = [
+        ("Модель", card.model),
+        ("Режим ответа", MODE_LABELS.get(card.response_mode, card.response_mode)),
+        ("Время ответа модели", f"{card.latency_ms / 1000:.1f} с"),
+        ("Попыток", str(card.attempts)),
+        ("Токены: входные / выходные", f"{card.prompt_tokens} / {card.completion_tokens}"),
+        ("Уверенность", f"{card.confidence:.0%}"),
+        ("Создана", format_time(card.created_at)),
+        ("Статус", card.status),
+        ("Попытка повлиять на результат", "да" if card.injection_suspected else "нет"),
+        ("Скрытые данные", ", ".join(card.masked_data) or "нет"),
+    ]
+    cost = format_cost(load_prices().cost(card.prompt_tokens, card.completion_tokens))
+    if cost:
+        details.insert(5, ("Стоимость обращения", cost))
+    if card.security_flags:
+        details.append(("Сработавшие проверки ответа", ", ".join(card.security_flags)))
+    details = [(name, safe_text(value, plain=True)) for name, value in details]
+    st.table(pd.DataFrame(details, columns=["Параметр", "Значение"]), hide_index=True, hide_header=True)
+
+
+def render_json(card: TicketCard, key: str) -> None:
+    card_json = card.model_dump_json(indent=2)
+    stamp = datetime.fromisoformat(card.created_at).strftime("%Y%m%d_%H%M%S")
+    st.download_button(
+        "Скачать JSON",
+        data=card_json.encode("utf-8"),
+        file_name=f"ticket_{stamp}.json",
+        mime="application/json",
+        key=f"json_{key}",
+    )
+    st.code(card_json, language="json")
 
 
 def render_history() -> None:
@@ -344,14 +364,18 @@ def render_test_results(results: list[dict]) -> None:
     matched = sum(row["match"] for row in results)
     clarifications = sum(card.needs_clarification for card in cards)
     average = sum(card.latency_ms for card in cards) / len(cards) / 1000 if cards else 0
-    for column, (label, value) in zip(
-        st.columns(3),
-        [
-            ("Совпадение категорий", f"{matched} из {len(results)}"),
-            ("Нужны уточнения", str(clarifications)),
-            ("Среднее время ответа", f"{average:.1f} с"),
-        ],
-    ):
+    tokens = sum(card.prompt_tokens + card.completion_tokens for card in cards) / len(cards) if cards else 0
+    metrics = [
+        ("Совпадение категорий", f"{matched} из {len(results)}"),
+        ("Нужны уточнения", str(clarifications)),
+        ("Среднее время ответа", f"{average:.1f} с"),
+        ("Токенов на обращение", f"{tokens:.0f}"),
+    ]
+    prices = load_prices()
+    if prices.known and cards:
+        total = sum(prices.cost(card.prompt_tokens, card.completion_tokens) for card in cards)
+        metrics.append(("Стоимость на обращение", format_cost(total / len(cards))))
+    for column, (label, value) in zip(st.columns(len(metrics)), metrics):
         column.metric(label, value, border=True)
 
     rows = []

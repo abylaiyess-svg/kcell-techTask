@@ -234,3 +234,52 @@ def test_run_test_cases_continues_after_error():
     assert rows[1]["error"] == "нет сети"
     assert [row["match"] for row in rows] == [True, False, False]
     assert progress == [1, 2, 3]
+
+
+def test_temperature_400_retries_without_temperature(caplog):
+    from types import SimpleNamespace
+
+    from helpdesk.config import Settings
+    from helpdesk.llm import LLMClient
+
+    client = LLMClient(Settings(api_key="test", model="test-model", base_url=None, timeout=5))
+    seen = []
+    usage = SimpleNamespace(prompt_tokens=100, completion_tokens=20)
+    ok = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="{}"))], usage=usage)
+    effects = [_bad_request("Unsupported value: 'temperature' does not support 0 with this model."), ok, ok]
+
+    def create(**kwargs):
+        seen.append("temperature" in kwargs)
+        effect = effects.pop(0)
+        if isinstance(effect, Exception):
+            raise effect
+        return effect
+
+    client.client.chat.completions.create = create
+    with caplog.at_level("WARNING"):
+        assert client.complete([{"role": "user", "content": "x"}]) == "{}"
+        client.complete([{"role": "user", "content": "x"}])  # запомнено: второй вызов сразу без temperature
+    assert seen == [True, False, False]
+    assert client.send_temperature is False and client.response_mode == "json_schema"
+    assert client.last_usage == (100, 20)
+    assert any("temperature" in record.getMessage() for record in caplog.records)
+
+
+def test_tokens_are_summed_over_attempts():
+    class UsageClient(FakeClient):
+        def complete(self, messages):
+            self.last_usage = (1000, 200) if not self.calls else (1500, 250)
+            return super().complete(messages)
+
+    client = UsageClient("не JSON", json.dumps(VALID_ANSWER, ensure_ascii=False))
+    card = analyze_ticket("Не работает подключение к VPN.", client=client)
+    assert card.attempts == 2
+    assert (card.prompt_tokens, card.completion_tokens) == (2500, 450)
+
+
+def test_prices_give_cost_only_when_both_set():
+    from helpdesk.config import Prices
+
+    assert Prices().cost(1000, 100) is None
+    assert Prices(0.4, None).cost(1000, 100) is None
+    assert Prices(0.4, 1.6).cost(1_000_000, 500_000) == pytest.approx(1.2)

@@ -47,6 +47,10 @@ def strict_response_format() -> dict:
     }
 
 
+def is_temperature_error(message: str) -> bool:
+    return "temperature" in message.lower()
+
+
 def is_format_error(message: str) -> bool:
     message = message.lower()
     return any(marker in message for marker in _FORMAT_ERROR_MARKERS)
@@ -67,6 +71,11 @@ class LLMClient:
         # явно отказался от response_format/схемы. Схема описана и в промпте,
         # ответ в любом режиме проверяет Pydantic.
         self.response_mode = JSON_SCHEMA
+        # temperature=0 передаётся, пока провайдер его принимает. Некоторые модели (например, рассуждающие)
+        # отвечают 400 на этот параметр: тогда он отключается до конца жизни клиента.
+        self.send_temperature = True
+        # Токены последнего запроса: (входные, выходные). Суммирование по попыткам — в analyzer.py.
+        self.last_usage = (0, 0)
 
     def complete(self, messages: list[dict]) -> str:
         """Возвращает текст ответа модели (ожидается JSON)."""
@@ -105,6 +114,10 @@ class LLMClient:
                 conn_attempts += 1
                 logger.warning("LLM: ошибка 5xx, повтор")
             except openai.BadRequestError as error:
+                if self.send_temperature and is_temperature_error(error.message):
+                    logger.warning("LLM: модель не принимает параметр temperature, повтор без него (%s)", error.message)
+                    self.send_temperature = False
+                    continue
                 if self.response_mode == JSON_SCHEMA and is_format_error(error.message):
                     logger.warning(
                         "LLM: провайдер не принял строгую JSON-схему, переключаюсь на JSON-режим (%s)",
@@ -121,12 +134,17 @@ class LLMClient:
             response_format = strict_response_format()
         else:
             response_format = {"type": "json_object"}
+        options = {"temperature": 0} if self.send_temperature else {}
+        self.last_usage = (0, 0)
         response = self.client.chat.completions.create(
             model=self.model,
             messages=messages,
-            temperature=0,
             response_format=response_format,
             # Потолок длины ответа: ограничивает расход, полный JSON помещается с запасом.
             max_completion_tokens=self.max_output_tokens,
+            **options,
         )
+        usage = getattr(response, "usage", None)
+        if usage is not None:
+            self.last_usage = (usage.prompt_tokens or 0, usage.completion_tokens or 0)
         return response.choices[0].message.content or ""
