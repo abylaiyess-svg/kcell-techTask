@@ -77,7 +77,7 @@ class LLMAnalysis(BaseModel):
     confidence: float = Field(
         ge=0,
         le=1,
-        description="Уверенность от 0 до 1: не выше 0.7, если needs_clarification = true; не ниже 0.75, если false",
+        description="Уверенность от 0 до 1 по шкале: 0.9–1.0 все нужные факты названы; 0.7–0.85 категория очевидна, один фактор приоритета неизвестен; 0.4–0.65 неизвестны масштаб и влияние; ниже 0.4 неясна даже категория",
     )
 
     @model_validator(mode="after")
@@ -96,10 +96,6 @@ class LLMAnalysis(BaseModel):
         if not self.needs_clarification and self.clarifying_questions:
             raise ValueError("needs_clarification = false требует пустого clarifying_questions")
 
-        if self.needs_clarification and self.confidence > 0.7:
-            raise ValueError("При needs_clarification = true значение confidence должно быть не выше 0.7")
-        if not self.needs_clarification and self.confidence < 0.75:
-            raise ValueError("При needs_clarification = false значение confidence должно быть не ниже 0.75")
         return self
 
 

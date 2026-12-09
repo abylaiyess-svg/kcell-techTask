@@ -124,6 +124,17 @@ def test_clarification_flag_without_questions_fails_validation():
         LLMAnalysis.model_validate(dict(VALID_ANSWER, summary="   "))
 
 
+def test_confidence_checks_only_range():
+    # Жёстких порогов нет: при уточнениях допустимо 0.8, без уточнений — 0.5.
+    LLMAnalysis.model_validate(dict(VALID_ANSWER, confidence=0.8))
+    LLMAnalysis.model_validate(
+        dict(VALID_ANSWER, needs_clarification=False, clarifying_questions=[], confidence=0.5)
+    )
+    for bad in (-0.1, 1.1):
+        with pytest.raises(ValidationError):
+            LLMAnalysis.model_validate(dict(VALID_ANSWER, confidence=bad))
+
+
 def test_clarifications_are_sent_and_saved():
     client = FakeClient(json.dumps(VALID_ANSWER, ensure_ascii=False))
     card = analyze_ticket(
