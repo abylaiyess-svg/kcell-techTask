@@ -29,7 +29,7 @@ def test_summarize_counts_accuracy_range_and_stability():
 
 def test_eval_set_covers_categories_priorities_languages():
     cases = json.loads((ROOT / "data" / "eval_set.json").read_text(encoding="utf-8"))["cases"]
-    assert 30 <= len(cases) <= 40
+    assert 30 <= len(cases) <= 50
     assert {c["category"] for c in cases} == {c.value for c in Category}
     assert {p for c in cases for p in c["priorities"]} == {p.value for p in Priority}
     assert {c["language"] for c in cases} == {"ru", "en", "kk"}
