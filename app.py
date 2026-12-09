@@ -4,16 +4,17 @@
 JSON, технические детали и прогон тестовых обращений.
 """
 
+import logging
 import uuid
 
 import streamlit as st
 
 from helpdesk import ui
 from helpdesk.analyzer import analyze_ticket, prepare_text, run_test_cases
-from helpdesk.config import load_settings, setup_logging
+from helpdesk.config import Settings, load_settings, setup_logging
 from helpdesk.errors import ConfigError, HelpDeskError
 from helpdesk.llm import LLMClient
-from helpdesk.security import mask_sensitive, sanitize_input
+from helpdesk.security import GlobalLimiter, LimitExceededError, acquire, load_limits, mask_sensitive, sanitize_input
 from helpdesk.test_cases import TEST_CASES
 
 setup_logging()
@@ -30,17 +31,29 @@ SUGGESTIONS = [
 ]
 
 
-@st.cache_resource(show_spinner=False)
-def _cached_client(api_key: str, model: str, base_url: str | None, timeout: float) -> LLMClient:
-    """Один клиент LLM на всё приложение, а не на каждый клик."""
-    from helpdesk.config import Settings
+logger = logging.getLogger("app")
+LIMITS = load_limits()
 
-    return LLMClient(Settings(api_key=api_key, model=model, base_url=base_url, timeout=timeout))
+
+@st.cache_resource(show_spinner=False)
+def _cached_client(settings: Settings) -> LLMClient:
+    """Один клиент LLM на всё приложение, а не на каждый клик."""
+    return LLMClient(settings)
+
+
+@st.cache_resource(show_spinner=False)
+def global_limiter() -> GlobalLimiter:
+    """Общий счётчик анализов на весь процесс: защищает ключ от расхода в публичной демо-версии."""
+    return GlobalLimiter(LIMITS.global_per_hour)
 
 
 def get_client() -> LLMClient:
-    settings = load_settings()  # ConfigError, если .env не заполнен
-    return _cached_client(settings.api_key, settings.model, settings.base_url, settings.timeout)
+    return _cached_client(load_settings())  # ConfigError, если .env не заполнен
+
+
+def use_quota(count: int = 1) -> None:
+    """Учитывает анализы в лимитах сессии и приложения. LimitExceededError — LLM не вызывается."""
+    acquire(st.session_state.quota, global_limiter(), LIMITS, count)
 
 
 def config_problem() -> str | None:
@@ -57,6 +70,7 @@ st.session_state.setdefault("pending", None)  # текст, который ещ�
 st.session_state.setdefault("history", [])
 st.session_state.setdefault("selected_id", None)
 st.session_state.setdefault("test_results", None)
+st.session_state.setdefault("quota", {})  # счётчик анализов сессии и время последнего запроса
 
 
 # ---------- Чат ----------
@@ -82,6 +96,7 @@ def process(text: str) -> None:
     messages = st.session_state.messages
     open_ticket = st.session_state.open_ticket
     try:
+        use_quota()
         if open_ticket:
             previous = open_ticket["card"]
             clarifications = "\n".join(filter(None, [previous.clarifications, text]))
@@ -91,10 +106,14 @@ def process(text: str) -> None:
             if warning:
                 messages.append({"role": "assistant", "kind": "note", "text": warning, "id": uuid.uuid4().hex})
             card = analyze_ticket(text, client=get_client())
+    except LimitExceededError as error:
+        messages.append({"role": "assistant", "kind": "note", "text": str(error), "id": uuid.uuid4().hex})
+        return
     except HelpDeskError as error:
         messages.append({"role": "assistant", "kind": "error", "text": str(error), "id": uuid.uuid4().hex})
         return
-    except Exception:
+    except Exception as error:
+        logger.error("Непредвиденная ошибка при анализе: %s", type(error).__name__)
         messages.append(
             {"role": "assistant", "kind": "error", "text": "Непредвиденная ошибка", "id": uuid.uuid4().hex}
         )
@@ -174,6 +193,7 @@ def specialist_page() -> None:
                 progress.progress(done / total, text=f"Обработано {done} из {total}: {case['label']}")
 
             try:
+                use_quota(len(TEST_CASES))  # прогон пяти обращений считается за пять анализов
                 st.session_state.test_results = run_test_cases(TEST_CASES, get_client(), on_progress)
             except HelpDeskError as error:
                 st.error(str(error))

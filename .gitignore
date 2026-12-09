@@ -1,5 +1,10 @@
-# Секреты
+# Секреты и логи
 .env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.log
+logs/
 
 # Python
 __pycache__/

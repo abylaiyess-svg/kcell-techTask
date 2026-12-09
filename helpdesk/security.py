@@ -457,3 +457,116 @@ def safe_text(value, plain: bool = False) -> str:
             out.append(char)
     # «www.» без двоеточия тоже превращается в автоссылку: ломаем точку.
     return re.sub(r"(?i)\b(www)\.", r"\1&#46;", "".join(out))
+
+
+# ---------- 7. Ограничение расхода ----------
+
+import logging  # noqa: E402
+import os  # noqa: E402
+import threading  # noqa: E402
+import time  # noqa: E402
+from collections import deque  # noqa: E402
+from dataclasses import dataclass  # noqa: E402
+
+from helpdesk.errors import HelpDeskError  # noqa: E402
+
+
+class LimitExceededError(HelpDeskError):
+    """Превышен лимит анализов. LLM не вызывается."""
+
+
+@dataclass(frozen=True)
+class Limits:
+    max_output_tokens: int = 3000  # лимит токенов ответа модели (полный JSON — около 1–2 тыс.)
+    session_max: int = 30  # анализов на одну сессию браузера
+    min_interval: float = 3.0  # секунд между запросами одной сессии
+    global_per_hour: int = 300  # анализов в час на весь процесс
+
+
+def _env_number(name: str, default, cast):
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = cast(raw)
+    except ValueError:
+        logging.getLogger(__name__).warning("%s: не число, используется %s", name, default)
+        return default
+    return value if value > 0 else default
+
+
+def load_limits() -> Limits:
+    from dotenv import load_dotenv
+
+    load_dotenv()
+    base = Limits()
+    return Limits(
+        max_output_tokens=_env_number("LLM_MAX_OUTPUT_TOKENS", base.max_output_tokens, int),
+        session_max=_env_number("SESSION_MAX_ANALYSES", base.session_max, int),
+        min_interval=_env_number("SESSION_MIN_INTERVAL_SECONDS", base.min_interval, float),
+        global_per_hour=_env_number("APP_MAX_ANALYSES_PER_HOUR", base.global_per_hour, int),
+    )
+
+
+class GlobalLimiter:
+    """Скользящее окно в один час на весь процесс (в интерфейсе хранится в кэше ресурсов Streamlit)."""
+
+    WINDOW = 3600.0
+
+    def __init__(self, per_hour: int):
+        self.per_hour = per_hour
+        self._times: deque[float] = deque()
+        self._lock = threading.Lock()
+
+    def try_acquire(self, count: int, now: float) -> bool:
+        with self._lock:
+            while self._times and now - self._times[0] >= self.WINDOW:
+                self._times.popleft()
+            if len(self._times) + count > self.per_hour:
+                return False
+            self._times.extend([now] * count)
+            return True
+
+
+def acquire(session: dict, limiter: GlobalLimiter, limits: Limits, count: int = 1, now: float | None = None) -> None:
+    """Проверяет лимиты сессии и приложения и учитывает count анализов. При превышении — LimitExceededError.
+
+    session — словарь состояния сессии (st.session_state или обычный dict в тестах).
+    """
+    now = time.monotonic() if now is None else now
+    used = session.get("analyses_used", 0)
+    last = session.get("last_request_at")
+    if last is not None and now - last < limits.min_interval:
+        wait = max(1, math.ceil(limits.min_interval - (now - last)))
+        raise LimitExceededError(f"Слишком частые запросы. Подождите {wait} с и отправьте снова")
+    if used + count > limits.session_max:
+        raise LimitExceededError(
+            f"В этой сессии достигнут лимит: {limits.session_max} анализов. Попробуйте позже"
+        )
+    if not limiter.try_acquire(count, now):
+        logging.getLogger(__name__).warning("Достигнут общий лимит приложения: %d анализов в час", limits.global_per_hour)
+        raise LimitExceededError("Сервис сейчас перегружен. Попробуйте через несколько минут")
+    session["analyses_used"] = used + count
+    session["last_request_at"] = now
+
+
+# ---------- 8. Секреты в логах ----------
+
+
+class SecretsLogFilter(logging.Filter):
+    """Маскирует ключи и токены в записях лога (на случай, если они окажутся в тексте исключения)."""
+
+    def __init__(self, secrets_to_hide: list[str] | None = None):
+        super().__init__()
+        self.secrets = [s for s in (secrets_to_hide or []) if s and len(s) >= 8]
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        masked = message
+        for secret in self.secrets:
+            masked = masked.replace(secret, PLACEHOLDERS[KEY])
+        for pattern in _KEY_RES:
+            masked = pattern.sub(PLACEHOLDERS[KEY], masked)
+        if masked != message:
+            record.msg, record.args = masked, None
+        return True

@@ -55,6 +55,7 @@ def is_format_error(message: str) -> bool:
 class LLMClient:
     def __init__(self, settings: Settings):
         self.model = settings.model
+        self.max_output_tokens = settings.max_output_tokens
         # Повторы делаем сами, чтобы управлять паузами и текстом ошибок.
         self.client = OpenAI(
             api_key=settings.api_key,
@@ -111,8 +112,9 @@ class LLMClient:
                     )
                     self.response_mode = JSON_OBJECT
                     continue
+                # Подробный текст ошибки провайдера — только в лог, в интерфейс — обобщённый.
                 logger.error("LLM: провайдер отклонил запрос (400): %s", error.message)
-                raise LLMBadRequestError(f"Провайдер LLM отклонил запрос (400): {error.message}")
+                raise LLMBadRequestError("Провайдер LLM отклонил запрос (400). Подробности — в логе приложения.")
 
     def _request(self, messages: list[dict]) -> str:
         if self.response_mode == JSON_SCHEMA:
@@ -124,5 +126,7 @@ class LLMClient:
             messages=messages,
             temperature=0,
             response_format=response_format,
+            # Потолок длины ответа: ограничивает расход, полный JSON помещается с запасом.
+            max_completion_tokens=self.max_output_tokens,
         )
         return response.choices[0].message.content or ""

@@ -423,3 +423,92 @@ def test_safe_text_keeps_text_readable_and_lines():
 def test_safe_text_plain_only_strips_hidden_characters():
     assert safe_text("a\u200bb <b>*", plain=True) == "ab <b>*"
     assert safe_text(None) == ""
+
+
+# ---------- Лимиты ----------
+
+from helpdesk.security import GlobalLimiter, LimitExceededError, Limits, acquire  # noqa: E402
+
+LIMITS = Limits(session_max=3, min_interval=3.0, global_per_hour=5)
+
+
+def test_interval_between_requests():
+    session, limiter = {}, GlobalLimiter(100)
+    acquire(session, limiter, LIMITS, now=100.0)
+    with pytest.raises(LimitExceededError, match="Подождите"):
+        acquire(session, limiter, LIMITS, now=101.0)
+    acquire(session, limiter, LIMITS, now=103.0)
+    assert session["analyses_used"] == 2
+
+
+def test_session_limit_counts_batch():
+    session, limiter = {}, GlobalLimiter(100)
+    acquire(session, limiter, LIMITS, count=2, now=0.0)
+    with pytest.raises(LimitExceededError, match="лимит"):
+        acquire(session, limiter, LIMITS, count=2, now=10.0)  # прогон тестов считается целиком
+    acquire(session, limiter, LIMITS, count=1, now=20.0)
+    with pytest.raises(LimitExceededError):
+        acquire(session, limiter, LIMITS, now=30.0)
+
+
+def test_global_limit_shared_between_sessions_and_window_slides():
+    limiter = GlobalLimiter(LIMITS.global_per_hour)
+    for i in range(5):
+        acquire({}, limiter, LIMITS, now=float(i))
+    with pytest.raises(LimitExceededError, match="перегружен"):
+        acquire({}, limiter, LIMITS, now=10.0)
+    acquire({}, limiter, LIMITS, now=3601.0)  # первые запросы вышли из часового окна
+
+
+def test_rejected_request_is_not_counted():
+    session, limiter = {}, GlobalLimiter(0)
+    with pytest.raises(LimitExceededError):
+        acquire(session, limiter, LIMITS, now=0.0)
+    assert session == {}
+
+
+def test_limits_from_environment(monkeypatch):
+    from helpdesk.security import load_limits
+
+    monkeypatch.setenv("SESSION_MAX_ANALYSES", "7")
+    monkeypatch.setenv("SESSION_MIN_INTERVAL_SECONDS", "1.5")
+    monkeypatch.setenv("APP_MAX_ANALYSES_PER_HOUR", "abc")
+    monkeypatch.setenv("LLM_MAX_OUTPUT_TOKENS", "2000")
+    limits = load_limits()
+    assert (limits.session_max, limits.min_interval, limits.global_per_hour, limits.max_output_tokens) == (
+        7, 1.5, 300, 2000
+    )
+
+
+def test_max_output_tokens_sent_to_provider():
+    from types import SimpleNamespace
+
+    from helpdesk.config import Settings
+    from helpdesk.llm import LLMClient
+
+    client = LLMClient(Settings(api_key="test", model="m", base_url=None, timeout=5, max_output_tokens=1234))
+    seen = {}
+
+    def create(**kwargs):
+        seen.update(kwargs)
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="{}"))])
+
+    client.client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    client.complete([{"role": "user", "content": "x"}])
+    assert seen["max_completion_tokens"] == 1234
+
+
+# ---------- Секреты ----------
+
+
+def test_log_filter_masks_keys(caplog):
+    import logging
+
+    from helpdesk.security import SecretsLogFilter
+
+    logger = logging.getLogger("test_secrets")
+    caplog.handler.addFilter(SecretsLogFilter(["my-own-secret-value-123"]))
+    with caplog.at_level(logging.INFO):
+        logger.error("Ошибка: %s / %s", "Incorrect API key sk-proj-abcdefghijklmnop1234", "my-own-secret-value-123")
+    assert "sk-proj" not in caplog.text and "my-own-secret" not in caplog.text
+    assert "[КЛЮЧ СКРЫТ]" in caplog.text
