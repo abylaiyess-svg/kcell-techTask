@@ -49,15 +49,10 @@ def render_header(card: TicketCard) -> None:
         badges.append(":green-badge[с учётом уточнений]")
     st.markdown(" ".join(badges))
 
-    details = [
-        f"Статус: **{card.status}**",
-        f"Уверенность: **{card.confidence:.0%}**",
-        f"Создана: **{format_time(card.created_at)}**",
-        f"Ответ модели: **{card.latency_ms / 1000:.1f} с**",
-    ]
-    if card.attempts > 1:
-        details.append(f"Попыток: **{card.attempts}**")
-    st.caption(" · ".join(details))
+
+def render_recommendations(card: TicketCard) -> None:
+    st.markdown("#### Рекомендации")
+    st.markdown("\n".join(f"{i}. {step}" for i, step in enumerate(card.recommendations, 1)))
 
 
 def render_card_details(card: TicketCard) -> None:
@@ -65,8 +60,17 @@ def render_card_details(card: TicketCard) -> None:
     st.write(card.priority_reason)
     st.markdown("#### Обоснование")
     st.write(card.reasoning)
-    st.markdown("#### Рекомендации")
-    st.markdown("\n".join(f"{i}. {step}" for i, step in enumerate(card.recommendations, 1)))
+    with st.expander("Технические детали"):
+        details = {
+            "Модель": card.model,
+            "Режим ответа": MODE_LABELS.get(card.response_mode, card.response_mode),
+            "Время ответа модели": f"{card.latency_ms / 1000:.1f} с",
+            "Попыток": str(card.attempts),
+            "Уверенность": f"{card.confidence:.0%}",
+            "Создана": format_time(card.created_at),
+            "Статус": card.status,
+        }
+        st.markdown("\n".join(f"- **{name}:** {value}" for name, value in details.items()))
     with st.expander("Исходный текст обращения"):
         st.text(card.original_text)
         if card.clarifications:

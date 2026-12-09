@@ -12,7 +12,12 @@ from helpdesk.llm import LLMClient
 from helpdesk.test_cases import TEST_CASES
 
 setup_logging()
-st.set_page_config(page_title="AI HelpDesk Assistant", page_icon="🛠️", layout="wide")
+st.set_page_config(
+    page_title="AI HelpDesk Assistant",
+    page_icon="🛠️",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
 
 
 @st.cache_resource(show_spinner=False)
@@ -58,10 +63,7 @@ except ConfigError as error:
     config_error = str(error)
 
 st.title("🛠️ AI HelpDesk Assistant")
-st.write(
-    "Опишите проблему, и языковая модель подготовит карточку заявки: "
-    "категорию, приоритет, группу назначения и первичные рекомендации."
-)
+st.caption("Опишите проблему — ассистент подготовит карточку заявки.")
 if config_error:
     st.warning(config_error)
 
@@ -113,6 +115,7 @@ with tab_analyze:
                 st.info("Нет текущей карточки. Проанализируйте обращение или откройте заявку из истории.")
             else:
                 card = current["card"]
+                ui.render_recommendations(card)
                 if card.needs_clarification:
                     st.warning("Данных недостаточно, приоритет предварительный. Уточните у пользователя:")
                     st.markdown("\n".join(f"- {q}" for q in card.clarifying_questions))
