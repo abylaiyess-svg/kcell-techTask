@@ -45,19 +45,25 @@ class LLMAnalysis(BaseModel):
     # extra="forbid" даёт additionalProperties: false в JSON-схеме (нужно для strict-режима).
     model_config = ConfigDict(extra="forbid", use_enum_values=False)
 
-    summary: str = Field(description="Краткая суть обращения, одно предложение")
+    # Описания полей уходят модели вместе со схемой (strict-режим), поэтому в них
+    # продублированы самые важные правила промпта.
+    summary: str = Field(description="Краткая суть обращения, одно предложение, на языке обращения")
     # У enum-полей нет description: в strict-режиме рядом с $ref нельзя другие ключи.
     category: Category
     type: TicketType
     priority: Priority
     priority_reason: str = Field(
-        description="Почему выбран приоритет: масштаб, влияние, наличие обходного пути"
+        description=(
+            "На языке обращения. Почему выбран приоритет: масштаб, влияние, обходной путь; "
+            "факты из текста отдельно от допущений. Для High обязательно: почему не Critical "
+            "и фраза «Приоритет повысится до Critical, если …»"
+        )
     )
     recommendations: list[str] = Field(
-        min_length=2, max_length=5, description="2–5 безопасных первичных шагов"
+        min_length=2, max_length=5, description="2–5 безопасных первичных шагов на языке обращения"
     )
     reasoning: str = Field(
-        description="Какие признаки текста повлияли на категорию и приоритет"
+        description="На языке обращения: какие признаки текста повлияли на категорию и приоритет"
     )
     needs_clarification: bool = Field(
         description="True, если данных недостаточно для уверенного вывода"
