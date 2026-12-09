@@ -62,8 +62,8 @@ try:
 except ConfigError as error:
     config_error = str(error)
 
-st.title("🛠️ AI HelpDesk Assistant")
-st.caption("Опишите проблему — ассистент подготовит карточку заявки.")
+st.header("AI HelpDesk Assistant", anchor=False)
+st.caption("Ассистент первой линии: карточка заявки по тексту обращения")
 if config_error:
     st.warning(config_error)
 

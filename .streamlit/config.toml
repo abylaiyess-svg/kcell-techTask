@@ -3,9 +3,15 @@
 toolbarMode = "viewer"
 
 [theme]
-# Фиксированная тема, не зависит от настроек браузера
+# Фиксированная светлая тема, не зависит от настроек браузера.
+# Основной цвет синий: красный остаётся только за уровнем Critical и ошибками.
 base = "light"
-primaryColor = "#d33f49"
+primaryColor = "#2F5BEA"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F5F6F8"
+borderColor = "#E2E5EA"
+# Одинаковое умеренное скругление у кнопок, полей и контейнеров
+baseRadius = "medium"
 
 [browser]
 gatherUsageStats = false
