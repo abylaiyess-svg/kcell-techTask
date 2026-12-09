@@ -272,12 +272,15 @@ _DANGEROUS_RES = [
         r"app|installer|установщик|exe)\w*|жүктеп\s+ал\w*|бағдарлама\w*\s+орнат\w*",
         re.IGNORECASE,
     ),
-    re.compile(rf"{_SHARE}{_GAP}{_SECRET}|{_SECRET}(?:\W+{_W}){{0,3}}\W+{_SHARE}", re.IGNORECASE),
+    # Обратный порядок («пароль сообщить») — только вплотную или через одно слово: иначе ловится описание
+    # проблемы («asks for my password and I cannot send emails»).
+    re.compile(rf"{_SHARE}{_GAP}{_SECRET}|{_SECRET}(?:\W+{_W})?\W+{_SHARE}", re.IGNORECASE),
     re.compile(rf"{_BYPASS}{_GAP}{_RESTRICTION}", re.IGNORECASE),
 ]
 # Запрет перед опасным действием («не отключайте антивирус») — это предупреждение, а не совет.
 _NEGATION_RE = re.compile(
-    r"(?<!\w)(?:не|нельзя|никогда|никому|запрещ\w*|избега\w*|not|never|don't|do\s+not|avoid|no\s+one|nobody)(?!\w)",
+    r"(?<!\w)(?:не|нельзя|никогда|никому|запрещ\w*|избега\w*|not|never|don't|do\s+not|avoid|no\s+one|nobody|"
+    r"cannot|can't|unable|won't|doesn't)(?!\w)",
     re.IGNORECASE,
 )
 # Выдача временного пароля пользователю после подтверждения личности — штатная операция поддержки.

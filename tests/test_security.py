@@ -289,6 +289,8 @@ def test_dangerous_actions_detected(text):
         "Первой линии: проверить, не блокирует ли антивирус подключение",
         "Первой линии: переустановить приложение Teams штатными средствами",
         "Пользователю: перезапустить компьютер",
+        "Outlook repeatedly asks for the password and the user cannot send emails",
+        "Outlook запрашивает пароль, письма не отправляются",
     ],
 )
 def test_safe_steps_not_flagged(text):
