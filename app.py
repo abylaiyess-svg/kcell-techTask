@@ -13,6 +13,7 @@ from helpdesk.analyzer import analyze_ticket, prepare_text, run_test_cases
 from helpdesk.config import load_settings, setup_logging
 from helpdesk.errors import ConfigError, HelpDeskError
 from helpdesk.llm import LLMClient
+from helpdesk.security import sanitize_input
 from helpdesk.test_cases import TEST_CASES
 
 setup_logging()
@@ -85,7 +86,7 @@ def process(text: str) -> None:
             clarifications = "\n".join(filter(None, [previous.clarifications, text]))
             card = analyze_ticket(previous.original_text, clarifications=clarifications, client=get_client())
         else:
-            _, warning = prepare_text(text)
+            _, warning = prepare_text(sanitize_input(text))
             if warning:
                 messages.append({"role": "assistant", "kind": "note", "text": warning, "id": uuid.uuid4().hex})
             card = analyze_ticket(text, client=get_client())

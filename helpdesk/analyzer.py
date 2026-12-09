@@ -12,6 +12,7 @@ from helpdesk.errors import InputValidationError, LLMResponseError
 from helpdesk.llm import LLMClient
 from helpdesk.prompts import build_messages
 from helpdesk.schemas import ASSIGNMENT_GROUPS, LLMAnalysis, TicketCard
+from helpdesk.security import PLACEHOLDERS, mask_sensitive, sanitize_input
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +96,21 @@ def run_analysis(text: str, client: LLMClient, clarifications: str | None = None
     return AnalysisRun(analysis=analysis, latency_ms=latency_ms, attempts=attempts)
 
 
+def masked_types(*texts: str | None) -> list[str]:
+    """Типы скрытых данных по заполнителям в тексте (в том числе скрытых при прошлом анализе)."""
+    joined = " ".join(t for t in texts if t)
+    return [kind for kind, placeholder in PLACEHOLDERS.items() if placeholder in joined]
+
+
+def prepare_input(text: str, clarifications: str | None = None) -> tuple[str, str | None]:
+    """Очистка и маскирование до вызова LLM. Исходный (немаскированный) текст дальше не передаётся."""
+    clean_text, _ = prepare_text(sanitize_input(text))
+    clean_text, _ = mask_sensitive(clean_text)
+    clarifications = sanitize_input(clarifications or "")[:MAX_LENGTH]
+    clarifications = mask_sensitive(clarifications)[0] if clarifications else None
+    return clean_text, clarifications
+
+
 def build_card(
     run: AnalysisRun, original_text: str, client: LLMClient, clarifications: str | None = None
 ) -> TicketCard:
@@ -110,6 +126,7 @@ def build_card(
         response_mode=client.response_mode,
         latency_ms=run.latency_ms,
         attempts=run.attempts,
+        masked_data=masked_types(original_text, clarifications),
     )
 
 
@@ -119,20 +136,21 @@ def analyze_ticket(
     """Главная функция: текст обращения (и, при наличии, ответы на уточнения) → карточка.
 
     client можно передать снаружи (в интерфейсе — кэшированный, в тестах — мок).
-    Предупреждение об обрезке текста доступно через prepare_text().
+    Текст очищается и маскируется (security.py) до вызова LLM; в карточку попадает
+    только замаскированный текст. Предупреждение об обрезке — prepare_text(sanitize_input(text)).
     """
-    clean_text, _ = prepare_text(text)
-    clarifications = (clarifications or "").strip()[:MAX_LENGTH] or None
+    clean_text, clarifications = prepare_input(text, clarifications)
     if client is None:
         client = LLMClient(load_settings())
 
     run = run_analysis(clean_text, client, clarifications)
     card = build_card(run, clean_text, client, clarifications)
     logger.info(
-        "Обращение: длина=%d, уточнения=%s, категория=%s, приоритет=%s, уверенность=%.2f, "
+        "Обращение: длина=%d, уточнения=%s, скрыто=%s, категория=%s, приоритет=%s, уверенность=%.2f, "
         "время=%d мс, попыток=%d, режим=%s",
         len(clean_text),
         "да" if clarifications else "нет",
+        ",".join(card.masked_data) or "нет",
         card.category.value,
         card.priority.value,
         card.confidence,

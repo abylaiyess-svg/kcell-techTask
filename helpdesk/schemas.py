@@ -111,3 +111,4 @@ class TicketCard(LLMAnalysis):
     response_mode: str  # json_schema или json_object
     latency_ms: int  # суммарное время ответа модели
     attempts: int  # число запросов к модели (1 или 2)
+    masked_data: list[str] = []  # типы данных, скрытых до отправки в LLM (пароль, ИИН, ...)
