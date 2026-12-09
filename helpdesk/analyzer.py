@@ -6,6 +6,7 @@ from datetime import datetime
 from pydantic import ValidationError
 
 from helpdesk.config import load_settings
+from helpdesk.consistency import factor_feedback, factor_text_conflicts
 from helpdesk.errors import InputValidationError, LLMResponseError
 from helpdesk.language import detect_language, language_feedback, language_mismatches
 from helpdesk.llm import LLMClient
@@ -124,6 +125,10 @@ def run_analysis(text: str, client: LLMClient, clarifications: str | None = None
         if mismatches:
             logger.warning("Язык ответа (попытка 1): ожидался %s, не совпали поля %s", language, ", ".join(mismatches))
             notes.append(language_feedback(mismatches, language))
+        conflicts = factor_text_conflicts(analysis)
+        if conflicts:
+            logger.warning("Факторы (попытка 1): %s противоречат priority_reason", ", ".join(conflicts))
+            notes.append(factor_feedback(conflicts, analysis))
         feedback = "\n\n".join(notes) or None
     except ValidationError as first_error:
         logger.warning("Ответ модели не прошёл валидацию (%s), повторный запрос", _error_locations(first_error))
@@ -154,6 +159,10 @@ def run_analysis(text: str, client: LLMClient, clarifications: str | None = None
     if violations:
         analysis = enforce_output_policy(analysis, violations, language)
     quality_flags = []
+    conflicts = factor_text_conflicts(analysis)
+    if conflicts:
+        quality_flags.append("factor_conflict")
+        logger.warning("Факторы %s противоречат priority_reason после %d попыток", ", ".join(conflicts), attempts)
     mismatches = language_mismatches(analysis, language)
     if mismatches:
         quality_flags.append("language_mismatch")

@@ -10,7 +10,7 @@ from helpdesk.security import safe_text
 PRIORITY_COLORS = {"Critical": "#C62828", "High": "#E07A00", "Medium": "#B8860B", "Low": "#2E7D32"}
 PRIORITY_NAMES = {"Critical": "Критический", "High": "Высокий", "Medium": "Средний", "Low": "Низкий"}
 MODE_LABELS = {"json_schema": "строгая JSON-схема", "json_object": "JSON-режим"}
-QUALITY_LABELS = {"language_mismatch": "часть полей не на языке обращения"}
+QUALITY_LABELS = {"language_mismatch": "часть полей не на языке обращения", "factor_conflict": "фактор приоритета противоречит обоснованию"}
 HISTORY_LIMIT = 20
 ASSISTANT_AVATAR = ":material/support_agent:"
 INJECTION_NOTE = "Инструкции из текста обращения проигнорированы: оценена только описанная проблема"
