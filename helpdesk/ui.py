@@ -1,82 +1,109 @@
-"""Отрисовка интерфейса: сводка карточки, вкладки, история и таблица тестов (вызывается из app.py)."""
+"""Отрисовка интерфейса: чат с карточкой заявки и раздел для специалиста (вызывается из app.py)."""
 
 from datetime import datetime
+from html import escape
 
 import pandas as pd
 import streamlit as st
 
 from helpdesk.schemas import TicketCard
 
-# Единые цвета приоритета для всего приложения: полоса сводки, текст уровня, история, справка.
+# Единые цвета приоритета для всего приложения.
 PRIORITY_COLORS = {"Critical": "#C62828", "High": "#E07A00", "Medium": "#B8860B", "Low": "#2E7D32"}
+PRIORITY_NAMES = {"Critical": "Критический", "High": "Высокий", "Medium": "Средний", "Low": "Низкий"}
 MODE_LABELS = {"json_schema": "строгая JSON-схема", "json_object": "JSON-режим"}
 HISTORY_LIMIT = 20
-
-PRIORITY_DESCRIPTIONS = {
-    "Critical": "массовая недоступность критичного сервиса, влияние на компанию",
-    "High": "пользователь или отдел не может работать, обходного пути нет",
-    "Medium": "не работает отдельный сервис, остальная работа возможна",
-    "Low": "консультация, запрос информации",
-}
+ASSISTANT_AVATAR = ":material/support_agent:"
 
 # Префиксы шагов рекомендаций (см. правила в prompts.py), включая переводы.
 USER_PREFIXES = ("Пользователю:", "User:", "Пайдаланушыға:")
 SUPPORT_PREFIXES = ("Первой линии:", "First line:", "Бірінші желіге:")
 
-EMPTY_STATE_TEXT = (
-    "Здесь появится карточка заявки: категория, приоритет, рекомендации и уточняющие вопросы"
-)
-
-# Единственный блок собственного CSS. Привязка только к классам st-key-<key>, которые
-# Streamlit по документации выдаёт контейнерам с key, и к своим классам hd-*.
+# Стили и анимации. Привязка только к классам st-key-<key>, которые Streamlit по документации
+# выдаёт контейнерам с key, к семантическим тегам внутри них и к своим классам hd-*.
 _CSS = """
 <style>
-.st-key-page { max-width: 1200px; margin: 0 auto; }
-/* Колонки 2 : 3 с переносом. Flex-элемент — обёртка вокруг контейнера с key, поэтому :has(). */
-.st-key-workspace > :has(> .st-key-col_input) { flex: 2 1 0 !important; min-width: 340px; }
-.st-key-workspace > :has(> .st-key-col_result) { flex: 3 1 0 !important; min-width: 440px; }
-.hd-section {
-  font-size: 0.78rem; font-weight: 600; letter-spacing: 0.06em;
-  text-transform: uppercase; color: #6B7280; margin-bottom: 0.25rem;
+@keyframes hd-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes hd-pop { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+@keyframes hd-blink { 0%, 80%, 100% { opacity: .25; transform: none; } 40% { opacity: 1; transform: translateY(-4px); } }
+@keyframes hd-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+@keyframes hd-shift { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+
+.hd-hero { text-align: center; padding: 2.5rem 0 1.25rem; animation: hd-rise .5s ease-out both; }
+.hd-orb {
+  width: 76px; height: 76px; margin: 0 auto 1.25rem; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #3B5BDB, #7048E8, #22B8CF); background-size: 220% 220%;
+  box-shadow: 0 14px 34px rgba(112, 72, 232, .35);
+  animation: hd-float 4s ease-in-out infinite, hd-shift 6s linear infinite alternate;
 }
-.hd-counter { text-align: right; font-size: 0.8rem; color: #6B7280; margin-top: -0.5rem; }
-.hd-level { font-size: 1.6rem; font-weight: 700; line-height: 1.2; margin-right: 0.5rem; }
-.hd-label { font-size: 0.8rem; color: #6B7280; }
+.hd-title {
+  font-size: 2.1rem; font-weight: 700; line-height: 1.2; color: #1E293B;
+  background: linear-gradient(90deg, #1E293B, #3B5BDB 60%, #7048E8); color: transparent;
+  -webkit-background-clip: text; background-clip: text;
+}
+.hd-sub { color: #64748B; font-size: 1.02rem; margin-top: .5rem; }
+.hd-hint { text-align: center; color: #94A3B8; font-size: .85rem; margin: .25rem 0 .5rem; }
+
+.st-key-suggestions { justify-content: center; animation: hd-rise .6s .1s ease-out both; }
+.st-key-suggestions button {
+  border-radius: 999px; background: #fff; box-shadow: 0 2px 8px rgba(15, 23, 42, .05);
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.st-key-suggestions button:hover {
+  transform: translateY(-2px); border-color: #3B5BDB; box-shadow: 0 8px 20px rgba(59, 91, 219, .18);
+}
+
+.hd-urow { display: flex; justify-content: flex-end; margin: .25rem 0 .5rem; }
+.hd-umsg {
+  max-width: 80%; color: #fff; line-height: 1.5; white-space: pre-wrap; word-break: break-word;
+  background: linear-gradient(135deg, #3B5BDB, #6741D9); border-radius: 20px 20px 6px 20px;
+  padding: .7rem 1.05rem; box-shadow: 0 8px 22px rgba(59, 91, 219, .25);
+  animation: hd-rise .35s ease-out both;
+}
+.hd-orb-bubble {
+  width: 38px; height: 28px; border-radius: 12px 12px 12px 4px; background: #fff;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+}
+.hd-orb-bubble i { width: 5px; height: 5px; border-radius: 50%; background: #7048E8; animation: hd-blink 1.4s infinite; }
+.hd-orb-bubble i:nth-child(2) { animation-delay: .18s; }
+.hd-orb-bubble i:nth-child(3) { animation-delay: .36s; }
+[class*="st-key-card_"] {
+  background: #fff; border: 1px solid #E7EAF3; border-radius: 6px 20px 20px 20px;
+  padding: 1.05rem 1.2rem; box-shadow: 0 10px 28px rgba(15, 23, 42, .06);
+  animation: hd-rise .45s ease-out both;
+}
+[class*="st-key-ask_"] { background: #F3F6FF; border-radius: 14px; padding: .85rem 1rem; }
+[class*="st-key-ask_"] p, [class*="st-key-ask_"] li { color: #1E3A8A; }
+
+.hd-chip {
+  display: inline-block; padding: .2rem .7rem; margin: 0 .35rem .35rem 0; border-radius: 999px;
+  font-size: .8rem; font-weight: 600; animation: hd-pop .35s ease-out both;
+}
+.hd-summary { font-size: 1.12rem; font-weight: 650; color: #0F172A; margin: .25rem 0 .1rem; }
+.hd-route { font-size: .88rem; color: #64748B; }
+.hd-route b { color: #334155; font-weight: 600; }
+.hd-steps { font-size: .74rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #64748B; }
+
+.hd-typing { display: flex; align-items: center; gap: .6rem; color: #64748B; animation: hd-rise .3s ease-out both; }
+.hd-typing i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #7048E8;
+  animation: hd-blink 1.2s infinite; }
+.hd-typing i:nth-child(2) { animation-delay: .15s; }
+.hd-typing i:nth-child(3) { animation-delay: .3s; }
+</style>
 """
+
+# Значок в круге: облачко чата с «печатающими» точками, только на CSS.
+_ORB_ICON = '<div class="hd-orb-bubble"><i></i><i></i><i></i></div>'
 
 
 def inject_css() -> None:
-    rules = []
-    for level, color in PRIORITY_COLORS.items():
-        rules.append(f".st-key-summary_{level} {{ border-left: 5px solid {color} !important; }}")
-        rules.append(f".hd-level-{level} {{ color: {color}; }}")
-    st.html(_CSS + "\n".join(rules) + "\n</style>")
-
-
-def section_label(text: str) -> None:
-    st.markdown(f'<div class="hd-section">{text}</div>', unsafe_allow_html=True)
-
-
-def char_counter(length: int, limit: int) -> None:
-    st.markdown(f'<div class="hd-counter">{length} / {limit}</div>', unsafe_allow_html=True)
-
-
-def priority_help_markdown() -> str:
-    """Справка по уровням для боковой панели: цвет всегда вместе с названием уровня."""
-    return "\n".join(
-        f'- <span style="color:{PRIORITY_COLORS[level]};font-weight:600">{level}</span> — {text}'
-        for level, text in PRIORITY_DESCRIPTIONS.items()
-    )
+    st.html(_CSS)
 
 
 def format_time(iso: str) -> str:
     """ISO 8601 → «09.12.2026 12:30:05» в местном времени."""
     return datetime.fromisoformat(iso).astimezone().strftime("%d.%m.%Y %H:%M:%S")
-
-
-def _escape(text: str) -> str:
-    """Экранирует символы, которые ломают markdown-плашки Streamlit."""
-    return text.replace("[", "(").replace("]", ")")
 
 
 # ---------- Разбор рекомендаций ----------
@@ -108,109 +135,86 @@ def split_recommendations(steps: list[str]) -> tuple[list[str], list[str]]:
     return user_steps, support_steps
 
 
-# ---------- Правая колонка: пустое состояние и сводка ----------
+# ---------- Чат ----------
 
 
-def render_empty_state() -> None:
-    with st.container(border=True):
-        st.caption(EMPTY_STATE_TEXT)
+def render_hero() -> None:
+    st.html(
+        f'<div class="hd-hero"><div class="hd-orb">{_ORB_ICON}</div>'
+        '<div class="hd-title">Чем помочь?</div>'
+        '<div class="hd-sub">Опишите проблему своими словами — я определю, кому её передать, '
+        "и подскажу, что можно сделать прямо сейчас</div></div>"
+    )
 
 
-def render_summary(card: TicketCard) -> None:
-    level = card.priority.value
-    with st.container(border=True, key=f"summary_{level}"):
-        marks = []
-        if card.needs_clarification:
-            marks.append(":gray-badge[предварительный]")
-        if card.clarifications:
-            marks.append(":green-badge[с учётом уточнений]")
-        st.markdown(
-            f'<span class="hd-level hd-level-{level}">{level}</span> ' + " ".join(marks),
-            unsafe_allow_html=True,
-        )
-        st.markdown(f"#### {card.summary}")
-        for column, (label, value) in zip(
-            st.columns(3),
-            [
-                ("Категория", card.category.value),
-                ("Тип", card.type.value),
-                ("Группа назначения", card.assignment_group),
-            ],
-        ):
-            with column:
-                st.markdown(f'<div class="hd-label">{label}</div>', unsafe_allow_html=True)
-                st.markdown(_escape(value))
+def render_user_message(text: str) -> None:
+    st.markdown(f'<div class="hd-urow"><div class="hd-umsg">{escape(text)}</div></div>', unsafe_allow_html=True)
 
 
-# ---------- Вкладка «Карточка» ----------
+def _chip(text: str, color: str, background: str) -> str:
+    return f'<span class="hd-chip" style="color:{color};background:{background}">{escape(text)}</span>'
 
 
-def _steps_block(title: str, steps: list[str]) -> None:
-    st.markdown(f"##### {title}")
+def _steps(title: str, steps: list[str]) -> None:
+    st.markdown(f'<div class="hd-steps">{title}</div>', unsafe_allow_html=True)
     st.markdown("\n".join(f"- {step}" for step in steps))
 
 
-def render_recommendations(card: TicketCard) -> None:
-    user_steps, support_steps = split_recommendations(card.recommendations)
-    blocks = [("Что сделать вам", user_steps), ("Что сделает поддержка", support_steps)]
-    blocks = [block for block in blocks if block[1]]
-    # Если одна из колонок пуста, вторая занимает всю ширину.
-    for column, (title, steps) in zip(st.columns(len(blocks), gap="medium"), blocks):
-        with column:
-            _steps_block(title, steps)
+def render_card_message(card: TicketCard, key: str, awaiting_answer: bool) -> None:
+    """Ответ ассистента: карточка заявки внутри пузыря чата."""
+    with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
+        with st.container(key=f"card_{key}"):
+            level = card.priority.value
+            color = PRIORITY_COLORS[level]
+            chips = [
+                _chip(f"{PRIORITY_NAMES[level]} приоритет", color, f"{color}1A"),
+                _chip(card.category.value, "#3B5BDB", "#EDF2FF"),
+            ]
+            if card.needs_clarification:
+                chips.append(_chip("предварительно", "#64748B", "#F1F5F9"))
+            if card.clarifications:
+                chips.append(_chip("с учётом ваших ответов", "#2E7D32", "#EBFBEE"))
+            st.markdown(
+                "".join(chips)
+                + f'<div class="hd-summary">{escape(card.summary)}</div>'
+                + f'<div class="hd-route">Передаю в службу: <b>{escape(card.assignment_group)}</b></div>',
+                unsafe_allow_html=True,
+            )
+
+            user_steps, support_steps = split_recommendations(card.recommendations)
+            if user_steps:
+                _steps("Что можно сделать сейчас", user_steps)
+            if support_steps:
+                _steps("Что сделает поддержка", support_steps)
+
+            if card.needs_clarification:
+                with st.container(key=f"ask_{key}"):
+                    st.markdown("**Чтобы помочь точнее, ответьте, пожалуйста:**")
+                    st.markdown("\n".join(f"{i}. {q}" for i, q in enumerate(card.clarifying_questions, 1)))
+                    if awaiting_answer:
+                        st.caption("Напишите ответ в поле внизу — я обновлю заявку")
+
+            with st.expander("Почему такой приоритет"):
+                st.write(card.priority_reason)
 
 
-def render_clarification_form(card: TicketCard, key: str) -> tuple[str, bool]:
-    """Блок уточнений. Возвращает введённый ответ и признак нажатия кнопки."""
-    with st.container(border=True):
-        st.markdown("##### Нужны уточнения")
-        st.markdown("\n".join(f"{i}. {q}" for i, q in enumerate(card.clarifying_questions, 1)))
-        answer = st.text_area(
-            "Ответ на уточнения",
-            key=f"clarify_{key}",
-            height=80,
-            placeholder="Ответьте на вопросы своими словами",
-        )
-        clicked = st.button("Уточнить и пересчитать", disabled=not answer.strip())
-    return answer, clicked
+def render_note(text: str) -> None:
+    with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
+        st.markdown(text)
 
 
-def render_card_details(card: TicketCard) -> None:
-    with st.expander("Почему такой приоритет", expanded=True):
-        st.write(card.priority_reason)
-        st.caption("Признаки в тексте")
-        st.write(card.reasoning)
-    with st.expander("Технические детали"):
-        details = [
-            ("Модель", card.model),
-            ("Режим ответа", MODE_LABELS.get(card.response_mode, card.response_mode)),
-            ("Время ответа модели", f"{card.latency_ms / 1000:.1f} с"),
-            ("Попыток", str(card.attempts)),
-            ("Уверенность", f"{card.confidence:.0%}"),
-            ("Создана", format_time(card.created_at)),
-            ("Статус", card.status),
-        ]
-        st.table(pd.DataFrame(details, columns=["Параметр", "Значение"]), hide_index=True, hide_header=True)
-    with st.expander("Исходный текст обращения"):
-        st.text(card.original_text)
-        if card.clarifications:
-            st.caption("Уточнения пользователя")
-            st.text(card.clarifications)
+def render_error_message(detail: str) -> None:
+    with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
+        st.markdown("Не получилось разобрать обращение. Попробуйте отправить его ещё раз через минуту")
+        with st.expander("Подробности для администратора"):
+            st.caption(detail)
 
 
-def render_json_tab(card: TicketCard) -> None:
-    card_json = card.model_dump_json(indent=2)
-    stamp = datetime.fromisoformat(card.created_at).strftime("%Y%m%d_%H%M%S")
-    st.download_button(
-        "Скачать JSON",
-        data=card_json.encode("utf-8"),
-        file_name=f"ticket_{stamp}.json",
-        mime="application/json",
-    )
-    st.code(card_json, language="json")
+def render_typing(text: str) -> None:
+    st.html(f'<div class="hd-typing"><span><i></i><i></i><i></i></span>{escape(text)}</div>')
 
 
-# ---------- История сессии ----------
+# ---------- Раздел «Для специалиста» ----------
 
 
 def _priority_style(value: str) -> str:
@@ -224,25 +228,63 @@ def add_to_history(entry: dict) -> None:
     del history[HISTORY_LIMIT:]
 
 
-def _open_from_history() -> None:
+def _select_from_history() -> None:
     rows = st.session_state.history_table.selection.rows
-    if not rows:
-        return
-    entry = st.session_state.history[rows[0]]
-    st.session_state.current = entry
-    st.session_state.error = None
-    # Поле ввода показывает текст той карточки, что на экране.
-    st.session_state.ticket_text = entry["card"].original_text
+    if rows:
+        st.session_state.selected_id = st.session_state.history[rows[0]]["id"]
 
 
 def _clear_history() -> None:
     st.session_state.history = []
+    st.session_state.selected_id = None
 
 
-def render_history_tab() -> None:
+def render_ticket_details(card: TicketCard) -> None:
+    level = card.priority.value
+    st.markdown(
+        f"**{card.summary}**  \n"
+        f'<span style="color:{PRIORITY_COLORS[level]};font-weight:700">{level}</span> · '
+        f"{escape(card.category.value)} · {card.type.value} · {escape(card.assignment_group)}",
+        unsafe_allow_html=True,
+    )
+    tab_reason, tab_tech, tab_json = st.tabs(["Обоснование", "Технические детали", "JSON"])
+    with tab_reason:
+        st.markdown("**Почему такой приоритет**")
+        st.write(card.priority_reason)
+        st.markdown("**Признаки в тексте**")
+        st.write(card.reasoning)
+        st.markdown("**Исходный текст**")
+        st.text(card.original_text)
+        if card.clarifications:
+            st.markdown("**Уточнения пользователя**")
+            st.text(card.clarifications)
+    with tab_tech:
+        details = [
+            ("Модель", card.model),
+            ("Режим ответа", MODE_LABELS.get(card.response_mode, card.response_mode)),
+            ("Время ответа модели", f"{card.latency_ms / 1000:.1f} с"),
+            ("Попыток", str(card.attempts)),
+            ("Уверенность", f"{card.confidence:.0%}"),
+            ("Создана", format_time(card.created_at)),
+            ("Статус", card.status),
+        ]
+        st.table(pd.DataFrame(details, columns=["Параметр", "Значение"]), hide_index=True, hide_header=True)
+    with tab_json:
+        card_json = card.model_dump_json(indent=2)
+        stamp = datetime.fromisoformat(card.created_at).strftime("%Y%m%d_%H%M%S")
+        st.download_button(
+            "Скачать JSON",
+            data=card_json.encode("utf-8"),
+            file_name=f"ticket_{stamp}.json",
+            mime="application/json",
+        )
+        st.code(card_json, language="json")
+
+
+def render_history() -> None:
     history = st.session_state.history
     if not history:
-        st.caption("В этой сессии ещё нет заявок")
+        st.caption("Заявок пока нет. Они появятся здесь после обращений в чате")
         return
     rows = pd.DataFrame(
         [
@@ -256,19 +298,20 @@ def render_history_tab() -> None:
             for entry in history
         ]
     )
-    st.caption("Выберите строку, чтобы открыть карточку. Хранятся последние 20 заявок этой сессии")
+    st.caption("Выберите строку, чтобы открыть заявку. Хранятся последние 20 заявок этой сессии")
     st.dataframe(
         rows.style.map(_priority_style, subset=["Приоритет"]),
         key="history_table",
-        on_select=_open_from_history,
+        on_select=_select_from_history,
         selection_mode="single-row",
         hide_index=True,
-        column_config={"Суть": st.column_config.TextColumn(width="medium")},
+        column_config={"Суть": st.column_config.TextColumn(width="large")},
     )
     st.button("Очистить историю", on_click=_clear_history)
 
-
-# ---------- Прогон тестовых обращений ----------
+    selected = next((e for e in history if e["id"] == st.session_state.get("selected_id")), history[0])
+    with st.container(border=True):
+        render_ticket_details(selected["card"])
 
 
 def render_test_results(results: list[dict]) -> None:

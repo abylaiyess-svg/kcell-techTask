@@ -4,14 +4,14 @@ toolbarMode = "viewer"
 
 [theme]
 # Фиксированная светлая тема, не зависит от настроек браузера.
-# Основной цвет синий: красный остаётся только за уровнем Critical и ошибками.
+# Основной цвет сине-фиолетовый, как акцент чата; красный остаётся за Critical и ошибками.
 base = "light"
-primaryColor = "#2F5BEA"
+primaryColor = "#3B5BDB"
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F5F6F8"
-borderColor = "#E2E5EA"
+secondaryBackgroundColor = "#F4F6FB"
+borderColor = "#E4E8F1"
 # Одинаковое умеренное скругление у кнопок, полей и контейнеров
-baseRadius = "medium"
+baseRadius = "large"
 
 [browser]
 gatherUsageStats = false

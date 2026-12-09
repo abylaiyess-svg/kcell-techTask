@@ -1,27 +1,32 @@
-"""Streamlit-интерфейс AI HelpDesk Assistant. Запуск: streamlit run app.py"""
+"""Streamlit-интерфейс AI HelpDesk Assistant. Запуск: streamlit run app.py
+
+Две страницы: «Помощь» — чат для сотрудника, «Для специалиста» — история заявок,
+JSON, технические детали и прогон тестовых обращений.
+"""
 
 import uuid
 
 import streamlit as st
 
 from helpdesk import ui
-from helpdesk.analyzer import MAX_LENGTH, analyze_ticket, prepare_text, run_test_cases
+from helpdesk.analyzer import analyze_ticket, prepare_text, run_test_cases
 from helpdesk.config import load_settings, setup_logging
 from helpdesk.errors import ConfigError, HelpDeskError
 from helpdesk.llm import LLMClient
 from helpdesk.test_cases import TEST_CASES
 
 setup_logging()
-st.set_page_config(
-    page_title="AI HelpDesk Assistant",
-    page_icon="🛠️",
-    layout="wide",
-    initial_sidebar_state="collapsed",
-)
+st.set_page_config(page_title="IT-поддержка", page_icon="🛠️", layout="centered")
 ui.inject_css()
 
-UNEXPECTED_ERROR = "Непредвиденная ошибка при обращении к LLM. Попробуйте ещё раз"
-EXAMPLES = {case["label"]: case["text"] for case in TEST_CASES}
+# Подсказки на первом экране: обычные фразы сотрудника, без названий категорий.
+SUGGESTIONS = [
+    "Не могу войти в корпоративную почту Outlook.",
+    "Не работает подключение к VPN.",
+    "Не могу войти в Windows: система сообщает, что учётная запись заблокирована.",
+    "Не открывается Microsoft Teams, невозможно подключиться к собранию.",
+    "У всего отдела отсутствует доступ к корпоративной системе.",
+]
 
 
 @st.cache_resource(show_spinner=False)
@@ -37,152 +42,130 @@ def get_client() -> LLMClient:
     return _cached_client(settings.api_key, settings.model, settings.base_url, settings.timeout)
 
 
-def reset_result() -> None:
-    """Сбрасывает карточку, предупреждение и ошибку: они относятся к прежнему тексту."""
-    st.session_state.current = None
-    st.session_state.error = None
-
-
-def pick_example() -> None:
-    """Выбор примера: подставляет текст и снимает выделение, чтобы пример можно было выбрать снова."""
-    label = st.session_state.example_pill
-    if label:
-        st.session_state.ticket_text = EXAMPLES[label]
-        reset_result()
-    st.session_state.example_pill = None
-
-
-def show_new_card(card, warning: str | None = None) -> None:
-    entry = {"id": uuid.uuid4().hex, "card": card, "warning": warning}
-    st.session_state.current = entry
-    ui.add_to_history(entry)
-
-
-def run_llm(action) -> None:
-    """Вызов LLM с переводом ошибок в сообщение для правой колонки."""
+def config_problem() -> str | None:
     try:
-        action()
-    except HelpDeskError as error:
-        st.session_state.error = str(error)
-    except Exception:
-        st.session_state.error = UNEXPECTED_ERROR
+        load_settings()
+        return None
+    except ConfigError as error:
+        return str(error)
 
 
-st.session_state.setdefault("ticket_text", "")
-st.session_state.setdefault("current", None)  # {"id", "card", "warning"}
-st.session_state.setdefault("error", None)
+st.session_state.setdefault("messages", [])  # сообщения чата
+st.session_state.setdefault("open_ticket", None)  # заявка, ждущая ответа на уточнения
+st.session_state.setdefault("pending", None)  # текст, который ещё нужно обработать
 st.session_state.setdefault("history", [])
+st.session_state.setdefault("selected_id", None)
 st.session_state.setdefault("test_results", None)
 
-try:
-    load_settings()
-    config_error = None
-except ConfigError as error:
-    config_error = str(error)
 
-with st.container(key="page"):
-    st.header("AI HelpDesk Assistant", anchor=False)
-    st.caption("Ассистент первой линии: карточка заявки по тексту обращения")
-    if config_error:
-        st.warning(config_error)
+# ---------- Чат ----------
 
-    tab_analyze, tab_tests = st.tabs(["Анализ обращения", "Тестовые обращения"])
 
-    # ---------- Анализ обращения: ввод слева, результат справа ----------
-    with tab_analyze:
-        # Две колонки примерно 2 : 3. Обёртка с переносом: на узком окне (меньше ~900 px)
-        # колонка результата уходит под колонку ввода.
-        workspace = st.container(horizontal=True, wrap=True, gap="large", key="workspace")
-        left = workspace.container(key="col_input")
-        right = workspace.container(key="col_result")
+def send(text: str) -> None:
+    text = text.strip()
+    if not text or st.session_state.pending:
+        return
+    st.session_state.messages.append({"role": "user", "text": text, "id": uuid.uuid4().hex})
+    st.session_state.pending = text
 
-        with left:
-            ui.section_label("Обращение")
-            st.pills(
-                "Примеры:",
-                list(EXAMPLES),
-                wrap=True,
-                key="example_pill",
-                on_change=pick_example,
-                help="\n\n".join(f"**{label}:** {text}" for label, text in EXAMPLES.items()),
-            )
-            text = st.text_area(
-                "Текст обращения",
-                key="ticket_text",
-                height=180,
-                on_change=reset_result,
-                placeholder="Например: не могу подключиться к VPN, ошибка авторизации с утра",
-                label_visibility="collapsed",
-            )
-            ui.char_counter(len(text), MAX_LENGTH)
-            analyze_clicked = st.button(
-                "Проанализировать", type="primary", width="stretch", disabled=not text.strip()
-            )
-            st.caption(
-                "Анализ выполняет языковая модель. Проверяйте результат перед передачей заявки в работу"
-            )
 
-        with right:
-            ui.section_label("Карточка заявки")
-            if analyze_clicked:
-                reset_result()
+def new_conversation() -> None:
+    st.session_state.messages = []
+    st.session_state.open_ticket = None
+    st.session_state.pending = None
 
-                def analyze() -> None:
-                    _, warning = prepare_text(text)
-                    with st.spinner("Модель анализирует обращение"):
-                        card = analyze_ticket(text, client=get_client())
-                    show_new_card(card, warning)
 
-                run_llm(analyze)
+def process(text: str) -> None:
+    """Обрабатывает сообщение: новое обращение или ответ на уточняющие вопросы."""
+    messages = st.session_state.messages
+    open_ticket = st.session_state.open_ticket
+    try:
+        if open_ticket:
+            previous = open_ticket["card"]
+            clarifications = "\n".join(filter(None, [previous.clarifications, text]))
+            card = analyze_ticket(previous.original_text, clarifications=clarifications, client=get_client())
+        else:
+            _, warning = prepare_text(text)
+            if warning:
+                messages.append({"role": "assistant", "kind": "note", "text": warning, "id": uuid.uuid4().hex})
+            card = analyze_ticket(text, client=get_client())
+    except HelpDeskError as error:
+        messages.append({"role": "assistant", "kind": "error", "text": str(error), "id": uuid.uuid4().hex})
+        return
+    except Exception:
+        messages.append(
+            {"role": "assistant", "kind": "error", "text": "Непредвиденная ошибка", "id": uuid.uuid4().hex}
+        )
+        return
 
-            current = st.session_state.current
-            if st.session_state.error:
-                st.error(st.session_state.error)
-            elif current:
-                if current["warning"]:
-                    st.warning(current["warning"])
-                ui.render_summary(current["card"])
-            else:
-                ui.render_empty_state()
+    entry = {"id": uuid.uuid4().hex, "card": card}
+    ui.add_to_history(entry)
+    messages.append({"role": "assistant", "kind": "card", "entry": entry, "id": entry["id"]})
+    st.session_state.open_ticket = entry if card.needs_clarification else None
 
-            if current or st.session_state.history:
-                tab_card, tab_json, tab_history = st.tabs(["Карточка", "JSON", "История"])
-                with tab_card:
-                    if not current:
-                        st.caption("Нет текущей карточки. Проанализируйте обращение или откройте заявку из истории")
-                    else:
-                        card = current["card"]
-                        ui.render_recommendations(card)
-                        if card.needs_clarification:
-                            answer, clarify_clicked = ui.render_clarification_form(card, current["id"])
-                            if clarify_clicked:
-                                # Накопленные ответы: прежние уточнения + новые.
-                                clarifications = "\n".join(filter(None, [card.clarifications, answer.strip()]))
 
-                                def clarify() -> None:
-                                    with st.spinner("Пересчитываю с учётом уточнений"):
-                                        new_card = analyze_ticket(
-                                            card.original_text,
-                                            clarifications=clarifications,
-                                            client=get_client(),
-                                        )
-                                    show_new_card(new_card, current["warning"])
+def chat_page() -> None:
+    messages = st.session_state.messages
+    if not messages:
+        ui.render_hero()
+        with st.container(key="suggestions", horizontal=True, wrap=True, horizontal_alignment="center"):
+            for i, text in enumerate(SUGGESTIONS):
+                st.button(text, key=f"suggest_{i}", on_click=send, args=(text,))
+        st.markdown('<div class="hd-hint">или напишите своё обращение внизу</div>', unsafe_allow_html=True)
+    else:
+        with st.container(horizontal=True, horizontal_alignment="right"):
+            st.button("Новое обращение", icon=":material/add:", type="tertiary", on_click=new_conversation)
 
-                                run_llm(clarify)
-                                st.rerun()
-                        ui.render_card_details(card)
-                with tab_json:
-                    if current:
-                        ui.render_json_tab(current["card"])
-                    else:
-                        st.caption("Нет текущей карточки")
-                with tab_history:
-                    ui.render_history_tab()
+    open_id = st.session_state.open_ticket["id"] if st.session_state.open_ticket else None
+    for message in messages:
+        if message["role"] == "user":
+            ui.render_user_message(message["text"])
+        elif message["kind"] == "card":
+            ui.render_card_message(message["entry"]["card"], message["id"], message["id"] == open_id)
+        elif message["kind"] == "note":
+            ui.render_note(message["text"])
+        else:
+            ui.render_error_message(message["text"])
 
-    # ---------- Прогон тестовых обращений ----------
+    if st.session_state.pending:
+        text = st.session_state.pending
+        status = "Обновляю заявку с учётом ответа" if st.session_state.open_ticket else "Разбираюсь с обращением"
+        with st.chat_message("assistant", avatar=ui.ASSISTANT_AVATAR):
+            ui.render_typing(status)
+        process(text)
+        st.session_state.pending = None
+        st.rerun()
+
+    problem = config_problem()
+    if problem:
+        st.info("Сервис ещё не настроен. Подробности — в разделе «Для специалиста»")
+    placeholder = (
+        "Ответьте на вопросы выше"
+        if st.session_state.open_ticket
+        else "Опишите проблему, например: не могу подключиться к VPN"
+    )
+    st.chat_input(placeholder, key="chat_text", on_submit=lambda: send(st.session_state.chat_text or ""),
+                  disabled=bool(problem) or bool(st.session_state.pending), max_chars=4000)
+
+
+# ---------- Для специалиста ----------
+
+
+def specialist_page() -> None:
+    st.title("Для специалиста", anchor=False)
+    problem = config_problem()
+    if problem:
+        st.warning(problem)
+    else:
+        client = get_client()
+        st.caption(f"Модель: {client.model} · режим ответа: {ui.MODE_LABELS[client.response_mode]}")
+
+    tab_history, tab_tests = st.tabs(["Заявки", "Тестовые обращения"])
+    with tab_history:
+        ui.render_history()
     with tab_tests:
         st.caption("Прогон пяти обращений из кейса через модель с проверкой ожидаемой категории")
-        if st.button("Прогнать все 5", type="primary", disabled=bool(config_error)):
+        if st.button("Прогнать все 5", type="primary", disabled=bool(problem)):
             progress = st.progress(0.0, text="Запуск")
 
             def on_progress(done: int, total: int, case: dict) -> None:
@@ -198,16 +181,16 @@ with st.container(key="page"):
         else:
             st.caption("Нажмите кнопку, чтобы прогнать пять обращений из кейса")
 
-# ---------- Боковая панель (рисуется последней, чтобы режим ответа был актуальным) ----------
-with st.sidebar:
-    st.subheader("Настройки", anchor=False)
-    if config_error:
-        st.warning(config_error)
-    else:
-        client = get_client()
-        st.markdown(f"**Модель:** `{client.model}`")
-        st.markdown(f"**Режим ответа:** {ui.MODE_LABELS[client.response_mode]}")
-        if client.response_mode != "json_schema":
-            st.caption("Провайдер не принял строгую схему, используется JSON-режим с проверкой Pydantic")
-    st.subheader("Уровни приоритета", anchor=False)
-    st.markdown(ui.priority_help_markdown(), unsafe_allow_html=True)
+
+page = st.navigation(
+    [
+        st.Page(chat_page, title="Помощь", icon=":material/forum:", url_path="help", default=True),
+        st.Page(specialist_page, title="Для специалиста", icon=":material/admin_panel_settings:",
+                url_path="specialist"),
+    ],
+    position="top",
+)
+if page.url_path == "specialist":
+    # Таблицам нужен простор; чату — узкая колонка, как в мессенджерах.
+    st.set_page_config(layout="wide")
+page.run()
