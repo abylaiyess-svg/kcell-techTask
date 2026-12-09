@@ -59,13 +59,19 @@ class LLMAnalysis(BaseModel):
     reasoning: str = Field(
         description="Какие признаки текста повлияли на категорию и приоритет"
     )
-    confidence: float = Field(ge=0, le=1, description="Уверенность от 0 до 1")
     needs_clarification: bool = Field(
         description="True, если данных недостаточно для уверенного вывода"
     )
     clarifying_questions: list[str] = Field(
         max_length=3,
         description="1–3 вопроса пользователю; пустой список, если уточнения не нужны"
+    )
+    # confidence стоит после needs_clarification: модель генерирует поля по порядку схемы
+    # и должна сначала решить, нужны ли уточнения, а потом выставить уверенность.
+    confidence: float = Field(
+        ge=0,
+        le=1,
+        description="Уверенность от 0 до 1: не выше 0.7, если needs_clarification = true; не ниже 0.75, если false",
     )
 
     @model_validator(mode="after")
