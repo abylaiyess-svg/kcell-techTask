@@ -124,7 +124,7 @@ def test_uuid_and_plain_long_words_untouched():
     assert mask_sensitive(text) == (text, [])
 
 
-@pytest.mark.parametrize("phone", ["+7 701 234 56 78", "8 (701) 234-56-78", "87012345678", "+77012345678"])
+@pytest.mark.parametrize("phone", ["+7 000 123 45 67", "8 (000) 123-45-67", "80001234567", "+70001234567"])
 def test_phone_masked(phone):
     masked, found = mask_sensitive(f"Звоните на {phone}, пожалуйста")
     assert masked == "Звоните на [ТЕЛЕФОН СКРЫТ], пожалуйста" and found == [PHONE]
@@ -141,7 +141,7 @@ def test_email_masked():
 
 
 def test_several_types_reported_once_each():
-    _, found = mask_sensitive("ИИН 000101100006, тел +7 701 234 56 78, почта a@b.kz, ещё почта c@d.kz")
+    _, found = mask_sensitive("ИИН 000101100006, тел +7 000 123 45 67, почта a@b.kz, ещё почта c@d.kz")
     assert sorted(found) == sorted([IIN, PHONE, EMAIL])
 
 
@@ -157,11 +157,11 @@ def test_llm_and_card_get_only_masked_text():
     client = FakeClient(json.dumps(VALID_ANSWER, ensure_ascii=False))
     card = analyze_ticket(
         "Не работает VPN, пароль: Qwerty-12345",
-        clarifications="Мой телефон +7 701 234 56 78\u200b",
+        clarifications="Мой телефон +7 000 123 45 67\u200b",
         client=client,
     )
     sent = json.dumps(client.calls[0], ensure_ascii=False)
-    for secret in ("Qwerty-12345", "701 234 56 78"):
+    for secret in ("Qwerty-12345", "000 123 45 67"):
         assert secret not in sent
         assert secret not in card.model_dump_json()
     assert "[ПАРОЛЬ СКРЫТ]" in card.original_text
