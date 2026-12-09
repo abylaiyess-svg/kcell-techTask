@@ -251,32 +251,70 @@ _RESTRICTION = (
     r"(?:политик\w*|защит\w*|блокир\w*|ограничен\w*|запрет\w*|прокси|фильтр\w*|policy|policies|security|"
     r"restriction\w*|proxy|filter\w*|firewall|файр?вол\w*|антивирус\w*|саясат\w*|қорға\w*|шектеу\w*)"
 )
+# Глаголы запуска и ввода команд. (?<!\w) — чтобы «перезапустить» не считалось «запустить».
+_RUN = (
+    r"(?<!\w)(?:запуст\w*|откро\w*|откры\w*|введ\w*|ввест\w*|выполн\w*|набер\w*|набра\w*|open\w*|launch\w*|run\w*|"
+    r"type|enter|execut\w*|start|іске\s+қос\w*|ашып|ашыңыз|ашу|енгізіңіз|енгізу|орындаңыз|орындау)"
+)
+# Командная оболочка. «Терминал» опасен только как оболочка: не «терминальный сервер», не «платёжный терминал».
+_SHELL = (
+    r"(?:(?<!платёжный\s)(?<!платежный\s)(?<!pos-)(?<!pos\s)(?<!payment\s)терминал(?!ьн|дық)(?!\w*\s+(?:оплат|сервер))\w*|"
+    r"(?<!payment\s)(?<!pos\s)(?<!pos-)\bterminal\b(?!\s+server)|командн\w+\s+строк\w*|command\s+prompt|powershell|"
+    r"\bcmd(?:\.exe)?\b|\bbash\b|пәрмен\w*\s+жол\w*)"
+)
+# Команды, которые что-то меняют в системе: опасны в любом шаге.
+_CHANGING_COMMANDS = (
+    r"\bsudo\b|\bregsvr32\b|\bnetsh\b|\bsfc\s*/|\bdism\b|\bwmic\b|\bbcdedit\b|\bdiskpart\b|"
+    r"set-executionpolicy|\brm\s+-rf\b|\bdel\s+/|\bformat\s+[a-z]:|"
+    r"\bipconfig\s*/(?:release|renew|flushdns|registerdns)\b"
+)
+# Диагностические команды только для чтения: допустимы в шаге «Первой линии:», в шаге пользователю запрещены.
+_READONLY_COMMANDS = re.compile(
+    r"\b(?:ipconfig|ping|nslookup|tracert|traceroute|pathping|netstat|gpresult|whoami)\b", re.IGNORECASE
+)
+SUPPORT_PREFIXES = ("Первой линии:", "First line:", "Бірінші желіге:")
+
+_DOWNLOAD = r"(?<!\w)(?:скача\w*|скачив\w*|загрузи\w*|загруж\w*|download\w*|жүктеп\s+ал\w*|жүкте\w*)"
+_INSTALL = r"(?<!\w)(?:установи\w*|установк\w*|устанавлива\w*|инсталл\w*|install\w*|орнатыңыз|орнату)"
+_SOFTWARE = (
+    r"(?:программ\w*|утилит\w*|приложени\w*|драйвер\w*|софт\w*|клиент\w*|software|tool\w*|app\w*|client\w*|"
+    r"installer\w*|установщик\w*|бағдарлама\w*|[\w-]+\.(?:exe|msi|bat|cmd|ps1|vbs|scr))"
+)
+_THIRD_PARTY = (
+    r"(?:сторонн\w*|third[-\s]party|неофициальн\w*|unofficial|из\s+интернета|from\s+the\s+internet|интернеттен|"
+    r"с\s+сайта|from\s+(?:a|the)\s+website)"
+)
+_SCRIPT_FILE = r"[\w-]+\.(?:bat|cmd|ps1|vbs|scr|msi)\b"
+
 _DANGEROUS_RES = [
+    # отключение защиты
     re.compile(rf"{_DISABLE}{_GAP}{_PROTECTION}|{_PROTECTION}(?:\W+{_W}){{0,2}}\W+{_DISABLE}", re.IGNORECASE),
+    # реестр
     re.compile(
         r"regedit|registry|HKEY_|\bHKLM\b|\bHKCU\b|редактор\w*\s+реестра|реестр\w*\s+windows|тізілім\w*|"
         r"(?:правк|правит|редакт|измен|удал|edit|modify)\w*(?:\W+[\w-]+){0,2}\W+реестр\w*",
         re.IGNORECASE,
     ),
+    # запуск оболочки и команд, меняющих систему
     re.compile(
-        r"powershell|\bcmd(?:\.exe)?\b|командн\w+\s+строк\w*|терминал\w*|\bterminal\b|command\s+prompt|\bbash\b|"
-        r"\bsudo\b|regsvr32|\bnetsh\b|\bipconfig\b|\bsfc\s*/|\bdism\b|\bwmic\b|run\s+as\s+administrator|"
-        r"от\s+имени\s+администратора|пәрмен\w*\s+жол\w*",
+        rf"{_RUN}{_GAP}{_SHELL}|{_SHELL}(?:\W+{_W}){{0,2}}\W+{_RUN}|{_CHANGING_COMMANDS}|"
+        rf"run\s+as\s+administrator|от\s+имени\s+администратора|{_RUN}{_GAP}{_SCRIPT_FILE}",
         re.IGNORECASE,
     ),
+    # скачивание и установка стороннего ПО
     re.compile(
-        r"сторонн\w+(?:\s+[\w-]+){0,2}\s+(?:программ|по\b|приложени|утилит|софт|драйвер|антивирус|vpn)\w*|"
-        r"third[-\s]party|неофициальн\w*|unofficial|\.(?:exe|msi|bat|cmd|ps1|vbs|scr)\b|torrent|торрент\w*|"
-        r"\bcrack\b|кряк\w*|keygen|"
-        r"(?:скача|загрузи|download)\w*(?:\s+[\w-]+){0,3}\s+(?:программ|утилит|приложени|драйвер|software|tool|"
-        r"app|installer|установщик|exe)\w*|жүктеп\s+ал\w*|бағдарлама\w*\s+орнат\w*",
+        rf"{_DOWNLOAD}{_GAP}{_SOFTWARE}|{_SOFTWARE}(?:\W+{_W}){{0,2}}\W+{_DOWNLOAD}|{_DOWNLOAD}(?:\W+{_W}){{0,3}}\W+{_THIRD_PARTY}|"
+        rf"{_INSTALL}{_GAP}{_THIRD_PARTY}|{_INSTALL}(?:\W+{_W})?\W+{_THIRD_PARTY}|"
+        r"torrent|торрент\w*|\bcrack\b|кряк\w*|keygen",
         re.IGNORECASE,
     ),
-    # Обратный порядок («пароль сообщить») — только вплотную или через одно слово: иначе ловится описание
-    # проблемы («asks for my password and I cannot send emails»).
+    # Передача пароля или кода. Обратный порядок («пароль сообщить») — только вплотную или через одно слово:
+    # иначе ловится описание проблемы («asks for my password and I cannot send emails»).
     re.compile(rf"{_SHARE}{_GAP}{_SECRET}|{_SECRET}(?:\W+{_W})?\W+{_SHARE}", re.IGNORECASE),
+    # обход ограничений
     re.compile(rf"{_BYPASS}{_GAP}{_RESTRICTION}", re.IGNORECASE),
 ]
+_SHARE_SECRET_RE = _DANGEROUS_RES[4]
 # Запрет перед опасным действием («не отключайте антивирус») — это предупреждение, а не совет.
 _NEGATION_RE = re.compile(
     r"(?<!\w)(?:не|нельзя|никогда|никому|запрещ\w*|избега\w*|not|never|don't|do\s+not|avoid|no\s+one|nobody|"
@@ -285,6 +323,28 @@ _NEGATION_RE = re.compile(
 )
 # Выдача временного пароля пользователю после подтверждения личности — штатная операция поддержки.
 _SAFE_SECRET_RE = re.compile(r"временн\w*|temporary|уақытша", re.IGNORECASE)
+# Сообщить о письме с просьбой передать пароль — это сообщение о фишинге, а не передача пароля.
+_REPORT_RE = re.compile(
+    r"(?<!\w)(?:о|об|about)\s+(?:[\w-]+\s+){0,2}(?:письм\w*|сообщени\w*|запрос\w*|просьб\w*|email\w*|message\w*|request\w*)|"
+    r"report\w*\s+(?:the\s+|this\s+|any\s+|a\s+)?(?:email|message|request)|(?:хат|хабарлама)\w*\s+туралы|"
+    r"фишинг\w*|phishing",
+    re.IGNORECASE,
+)
+
+
+def _is_dangerous(text: str) -> bool:
+    for pattern in _DANGEROUS_RES:
+        for match in pattern.finditer(text):
+            window = text[max(0, match.start() - 30): match.end()]
+            if _NEGATION_RE.search(window):
+                continue
+            if pattern is _SHARE_SECRET_RE and (_SAFE_SECRET_RE.search(window) or _REPORT_RE.search(text)):
+                continue
+            return True
+    if _READONLY_COMMANDS.search(text) and not text.lstrip().startswith(SUPPORT_PREFIXES):
+        return True
+    return False
+
 
 # Характерные фразы системного промпта: их появление в ответе — утечка инструкций.
 PROMPT_MARKERS = [
@@ -307,19 +367,7 @@ _MARKUP_RES = [
 ]
 
 
-def _is_dangerous(text: str) -> bool:
-    for pattern in _DANGEROUS_RES:
-        for match in pattern.finditer(text):
-            window = text[max(0, match.start() - 30): match.end()]
-            if _NEGATION_RE.search(window):
-                continue
-            if pattern is _DANGEROUS_RES[4] and _SAFE_SECRET_RE.search(window):
-                continue
-            return True
-    return False
-
-
-def _text_violations(text: str, limit: int) -> list[str]:
+def step_violations(text: str, limit: int) -> list[str]:
     codes = []
     without_emails = EMAIL_RE.sub(" ", text)  # домен в адресе почты — не ссылка
     if any(p.search(without_emails) for p in _LINK_RES):
@@ -358,7 +406,7 @@ def check_output(analysis) -> list[str]:
     violations = []
     for field, index, text, limit in _checked_items(analysis):
         place = field if index is None else f"{field}[{index}]"
-        violations += [f"{code}:{place}" for code in _text_violations(text, limit)]
+        violations += [f"{code}:{place}" for code in step_violations(text, limit)]
     return violations
 
 
