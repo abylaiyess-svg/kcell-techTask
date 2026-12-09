@@ -213,8 +213,19 @@ def render_card_message(card: TicketCard, key: str, awaiting_answer: bool) -> No
                     if awaiting_answer:
                         st.caption("Напишите ответ в поле внизу — я обновлю заявку")
 
-            with st.expander("Почему такой приоритет"):
-                _safe_markdown(card.priority_reason)
+            with st.expander("Почему такой приоритет", icon=":material/help:"):
+                render_reasoning(card)
+            with st.expander("JSON заявки", icon=":material/data_object:"):
+                render_json(card, key=key)
+            with st.expander("Технические детали", icon=":material/tune:"):
+                render_tech_details(card)
+
+
+def render_reasoning(card: TicketCard) -> None:
+    st.markdown("**Почему такой приоритет**")
+    _safe_markdown(card.priority_reason)
+    st.markdown("**Признаки в тексте**")
+    _safe_markdown(card.reasoning)
 
 
 def render_note(text: str) -> None:
@@ -270,10 +281,7 @@ def render_ticket_details(card: TicketCard) -> None:
     with tab_reason:
         if card.injection_suspected:
             st.info(INJECTION_NOTE, icon=":material/gpp_maybe:")
-        st.markdown("**Почему такой приоритет**")
-        _safe_markdown(card.priority_reason)
-        st.markdown("**Признаки в тексте**")
-        _safe_markdown(card.reasoning)
+        render_reasoning(card)
         st.markdown("**Исходный текст** (секреты и персональные данные скрыты)")
         st.text(safe_text(card.original_text, plain=True))
         if card.clarifications:
