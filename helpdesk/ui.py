@@ -263,6 +263,7 @@ def render_history_tab() -> None:
         on_select=_open_from_history,
         selection_mode="single-row",
         hide_index=True,
+        column_config={"Суть": st.column_config.TextColumn(width="medium")},
     )
     st.button("Очистить историю", on_click=_clear_history)
 
@@ -307,6 +308,8 @@ def render_test_results(results: list[dict]) -> None:
         column_config={
             "№": st.column_config.NumberColumn(width="small"),
             "Текст": st.column_config.TextColumn(width="large"),
+            "Ожидаемая категория": st.column_config.TextColumn(width="medium"),
+            "Полученная категория": st.column_config.TextColumn(width="medium"),
             "Совпадение": st.column_config.TextColumn(width="small"),
             "Время, с": st.column_config.NumberColumn(width="small", format="%.1f"),
         },
