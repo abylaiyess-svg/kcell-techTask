@@ -25,5 +25,9 @@ class LLMConnectionError(HelpDeskError):
     """Таймаут или сетевая ошибка после повтора."""
 
 
+class LLMBadRequestError(HelpDeskError):
+    """Провайдер отклонил запрос (400) по причине, не связанной с форматом ответа."""
+
+
 class LLMResponseError(HelpDeskError):
     """Модель вернула ответ, не прошедший валидацию, даже после повтора."""

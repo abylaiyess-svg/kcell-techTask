@@ -1,5 +1,6 @@
 """Чтение настроек из переменных окружения (.env)."""
 
+import logging
 import os
 from dataclasses import dataclass
 
@@ -38,3 +39,12 @@ def load_settings() -> Settings:
         raise ConfigError(f"LLM_TIMEOUT должен быть числом секунд, сейчас: {raw_timeout!r}")
 
     return Settings(api_key=api_key, model=model, base_url=base_url, timeout=timeout)
+
+
+def setup_logging() -> None:
+    """Логи в консоль. Текст обращений и ключ в лог не пишутся."""
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+    logging.getLogger("httpx").setLevel(logging.WARNING)

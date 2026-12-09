@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from helpdesk.analyzer import analyze_ticket  # noqa: E402
-from helpdesk.config import load_settings  # noqa: E402
+from helpdesk.config import load_settings, setup_logging  # noqa: E402
 from helpdesk.errors import HelpDeskError, InputValidationError  # noqa: E402
 from helpdesk.llm import LLMClient  # noqa: E402
 
@@ -32,6 +32,7 @@ def short(text: str, limit: int = 160) -> str:
 
 
 def main() -> int:
+    setup_logging()
     try:
         client = LLMClient(load_settings())
     except HelpDeskError as error:
@@ -59,7 +60,7 @@ def main() -> int:
             f"{'да' if card.needs_clarification else 'нет'} | {short(details, 300)} |"
         )
 
-    report = "\n".join(rows) + f"\n\nМодель: `{client.model}`.\n"
+    report = "\n".join(rows) + f"\n\nМодель: `{client.model}`, режим ответа: `{client.response_mode}`.\n"
     (ROOT / "results" / "edge_cases.md").write_text(report, encoding="utf-8", newline="\n")
     print(report)
     return 0

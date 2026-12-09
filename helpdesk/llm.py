@@ -3,22 +3,40 @@
 Валидация ответа и повтор при невалидном JSON — в analyzer.py.
 """
 
+import logging
 import time
 
 import openai
 from openai import OpenAI
 
 from helpdesk.config import Settings
-from helpdesk.errors import LLMAuthError, LLMConnectionError, LLMRateLimitError
+from helpdesk.errors import (
+    LLMAuthError,
+    LLMBadRequestError,
+    LLMConnectionError,
+    LLMRateLimitError,
+)
 from helpdesk.schemas import LLMAnalysis
+
+logger = logging.getLogger(__name__)
 
 RATE_LIMIT_RETRIES = 2  # сколько раз повторять при 429
 RATE_LIMIT_PAUSE = 5  # базовая пауза в секундах, растёт с каждой попыткой
 CONNECTION_RETRIES = 1  # повтор при таймауте или сетевой ошибке
 
+JSON_SCHEMA = "json_schema"  # строгая JSON-схема (structured output)
+JSON_OBJECT = "json_object"  # JSON-режим: только гарантия валидного JSON
 
-def _strict_schema() -> dict:
-    """JSON-схема LLMAnalysis для structured output (strict-режим OpenAI)."""
+# Слова в тексте ошибки 400, по которым понятно, что провайдер не принял формат ответа.
+_FORMAT_ERROR_MARKERS = ("response_format", "json_schema", "json schema", "schema", "structured output")
+
+
+def strict_response_format() -> dict:
+    """JSON-схема LLMAnalysis для строгого режима.
+
+    Проверено на OpenAI (gpt-4.1-mini): схема Pydantic, включая minItems/maxItems
+    и minimum/maximum, принимается в strict-режиме без упрощений.
+    """
     return {
         "type": "json_schema",
         "json_schema": {
@@ -27,6 +45,11 @@ def _strict_schema() -> dict:
             "strict": True,
         },
     }
+
+
+def is_format_error(message: str) -> bool:
+    message = message.lower()
+    return any(marker in message for marker in _FORMAT_ERROR_MARKERS)
 
 
 class LLMClient:
@@ -39,9 +62,10 @@ class LLMClient:
             timeout=settings.timeout,
             max_retries=0,
         )
-        # Если провайдер не поддерживает json_schema, переключаемся на json_object
-        # (схема всё равно описана в системном промпте и проверяется Pydantic).
-        self.use_json_schema = True
+        # Текущий режим ответа. Переключается на json_object, только если провайдер
+        # явно отказался от response_format/схемы. Схема описана и в промпте,
+        # ответ в любом режиме проверяет Pydantic.
+        self.response_mode = JSON_SCHEMA
 
     def complete(self, messages: list[dict]) -> str:
         """Возвращает текст ответа модели (ожидается JSON)."""
@@ -51,32 +75,50 @@ class LLMClient:
             try:
                 return self._request(messages)
             except openai.AuthenticationError:
+                logger.error("LLM: ключ не принят (401)")
                 raise LLMAuthError("API-ключ не принят провайдером (401). Проверьте LLM_API_KEY в .env.")
             except openai.PermissionDeniedError:
+                logger.error("LLM: нет доступа к модели (403)")
                 raise LLMAuthError("Нет доступа к модели (403). Проверьте ключ и LLM_MODEL в .env.")
             except openai.NotFoundError:
+                logger.error("LLM: модель или адрес API не найдены (404)")
                 raise LLMAuthError("Модель или адрес API не найдены (404). Проверьте LLM_MODEL и LLM_BASE_URL в .env.")
             except openai.RateLimitError:
                 if rate_attempts >= RATE_LIMIT_RETRIES:
+                    logger.error("LLM: лимит запросов (429), повторы исчерпаны")
                     raise LLMRateLimitError("Превышен лимит запросов к LLM (429). Подождите минуту и попробуйте снова.")
                 rate_attempts += 1
-                time.sleep(RATE_LIMIT_PAUSE * rate_attempts)
+                pause = RATE_LIMIT_PAUSE * rate_attempts
+                logger.warning("LLM: лимит запросов (429), повтор через %s с", pause)
+                time.sleep(pause)
             except (openai.APITimeoutError, openai.APIConnectionError):
                 if conn_attempts >= CONNECTION_RETRIES:
+                    logger.error("LLM: таймаут или нет сети, повтор не помог")
                     raise LLMConnectionError("Не удалось связаться с LLM: таймаут или нет сети. Проверьте подключение и LLM_BASE_URL.")
                 conn_attempts += 1
+                logger.warning("LLM: таймаут или сетевая ошибка, повтор")
             except openai.InternalServerError:
                 if conn_attempts >= CONNECTION_RETRIES:
+                    logger.error("LLM: ошибка 5xx, повтор не помог")
                     raise LLMConnectionError("Сервис LLM временно недоступен (ошибка 5xx). Попробуйте позже.")
                 conn_attempts += 1
-            except openai.BadRequestError:
-                if not self.use_json_schema:
-                    raise
-                # Скорее всего, провайдер не умеет json_schema — пробуем JSON-режим.
-                self.use_json_schema = False
+                logger.warning("LLM: ошибка 5xx, повтор")
+            except openai.BadRequestError as error:
+                if self.response_mode == JSON_SCHEMA and is_format_error(error.message):
+                    logger.warning(
+                        "LLM: провайдер не принял строгую JSON-схему, переключаюсь на JSON-режим (%s)",
+                        error.message,
+                    )
+                    self.response_mode = JSON_OBJECT
+                    continue
+                logger.error("LLM: провайдер отклонил запрос (400): %s", error.message)
+                raise LLMBadRequestError(f"Провайдер LLM отклонил запрос (400): {error.message}")
 
     def _request(self, messages: list[dict]) -> str:
-        response_format = _strict_schema() if self.use_json_schema else {"type": "json_object"}
+        if self.response_mode == JSON_SCHEMA:
+            response_format = strict_response_format()
+        else:
+            response_format = {"type": "json_object"}
         response = self.client.chat.completions.create(
             model=self.model,
             messages=messages,

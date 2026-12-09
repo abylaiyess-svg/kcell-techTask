@@ -10,8 +10,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from helpdesk.analyzer import analyze_ticket  # noqa: E402
-from helpdesk.config import load_settings  # noqa: E402
+from helpdesk.analyzer import run_test_cases  # noqa: E402
+from helpdesk.config import load_settings, setup_logging  # noqa: E402
 from helpdesk.errors import HelpDeskError  # noqa: E402
 from helpdesk.llm import LLMClient  # noqa: E402
 from helpdesk.test_cases import TEST_CASES  # noqa: E402
@@ -20,6 +20,7 @@ RESULTS_DIR = ROOT / "results"
 
 
 def main() -> int:
+    setup_logging()
     try:
         client = LLMClient(load_settings())
     except HelpDeskError as error:
@@ -27,36 +28,36 @@ def main() -> int:
         return 1
 
     RESULTS_DIR.mkdir(exist_ok=True)
-    rows = [
-        "| № | Текст | Ожидаемая категория | Полученная категория | Совпадение | Приоритет | Уточнения |",
-        "|---|---|---|---|---|---|---|",
+    results = run_test_cases(TEST_CASES, client)
+
+    lines = [
+        "| № | Текст | Ожидаемая категория | Полученная категория | Совпадение | Приоритет | Уверенность | Уточнения | Время, с |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
-    matched = 0
-
-    for case in TEST_CASES:
-        try:
-            card = analyze_ticket(case["text"], client=client)
-        except HelpDeskError as error:
-            print(f"Обращение {case['id']}: ошибка — {error}")
-            return 1
-
+    for row in results:
+        case, card = row["case"], row["card"]
+        if card is None:
+            lines.append(f"| {case['id']} | {case['text']} | {case['expected']} | ошибка: {row['error']} | ❌ | — | — | — | — |")
+            continue
         (RESULTS_DIR / f"case_{case['id']}.json").write_text(
             card.model_dump_json(indent=2), encoding="utf-8", newline="\n"
         )
-        ok = card.category.value == case["expected"]
-        matched += ok
-        clarify = "да" if card.needs_clarification else "нет"
-        rows.append(
+        lines.append(
             f"| {case['id']} | {case['text']} | {case['expected']} | {card.category.value} | "
-            f"{'✅' if ok else '❌'} | {card.priority.value} | {clarify} |"
+            f"{'✅' if row['match'] else '❌'} | {card.priority.value} | {card.confidence:.2f} | "
+            f"{'да' if card.needs_clarification else 'нет'} | {card.latency_ms / 1000:.1f} |"
         )
 
-    rows.append("")
-    rows.append(f"Совпадение категорий: {matched} из {len(TEST_CASES)}. Модель: `{client.model}`.")
-    summary = "\n".join(rows) + "\n"
+    matched = sum(row["match"] for row in results)
+    lines.append("")
+    lines.append(
+        f"Совпадение категорий: {matched} из {len(results)}. "
+        f"Модель: `{client.model}`, режим ответа: `{client.response_mode}`."
+    )
+    summary = "\n".join(lines) + "\n"
     (RESULTS_DIR / "summary.md").write_text(summary, encoding="utf-8", newline="\n")
     print(summary)
-    return 0
+    return 0 if all(row["card"] for row in results) else 1
 
 
 if __name__ == "__main__":
