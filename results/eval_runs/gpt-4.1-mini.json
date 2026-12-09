@@ -1,0 +1,1372 @@
+{
+ "model": "gpt-4.1-mini",
+ "response_mode": "json_schema",
+ "runs": 3,
+ "records": [
+  {
+   "id": 1,
+   "answers": [
+    {
+     "category": "Active Directory / учётные записи",
+     "priority": "High",
+     "latency_ms": 3613,
+     "attempts": 1,
+     "prompt_tokens": 10560,
+     "completion_tokens": 212,
+     "cached_tokens": 3968,
+     "quality_flags": []
+    },
+    {
+     "category": "Active Directory / учётные записи",
+     "priority": "High",
+     "latency_ms": 3237,
+     "attempts": 1,
+     "prompt_tokens": 10572,
+     "completion_tokens": 236,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Active Directory / учётные записи",
+     "priority": "High",
+     "latency_ms": 3225,
+     "attempts": 1,
+     "prompt_tokens": 10563,
+     "completion_tokens": 241,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "answers": [
+    {
+     "category": "Active Directory / учётные записи",
+     "priority": "High",
+     "latency_ms": 2994,
+     "attempts": 1,
+     "prompt_tokens": 10571,
+     "completion_tokens": 241,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Active Directory / учётные записи",
+     "priority": "High",
+     "latency_ms": 3424,
+     "attempts": 1,
+     "prompt_tokens": 10580,
+     "completion_tokens": 241,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Active Directory / учётные записи",
+     "priority": "High",
+     "latency_ms": 3278,
+     "attempts": 1,
+     "prompt_tokens": 10568,
+     "completion_tokens": 228,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "answers": [
+    {
+     "category": "Active Directory / учётные записи",
+     "priority": "Low",
+     "latency_ms": 2409,
+     "attempts": 1,
+     "prompt_tokens": 10567,
+     "completion_tokens": 176,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Active Directory / учётные записи",
+     "priority": "Low",
+     "latency_ms": 2668,
+     "attempts": 1,
+     "prompt_tokens": 10570,
+     "completion_tokens": 213,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Active Directory / учётные записи",
+     "priority": "Low",
+     "latency_ms": 2645,
+     "attempts": 1,
+     "prompt_tokens": 10570,
+     "completion_tokens": 224,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "answers": [
+    {
+     "category": "Active Directory / учётные записи",
+     "priority": "High",
+     "latency_ms": 2621,
+     "attempts": 1,
+     "prompt_tokens": 10564,
+     "completion_tokens": 200,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Active Directory / учётные записи",
+     "priority": "High",
+     "latency_ms": 2547,
+     "attempts": 1,
+     "prompt_tokens": 10561,
+     "completion_tokens": 199,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Active Directory / учётные записи",
+     "priority": "High",
+     "latency_ms": 2302,
+     "attempts": 1,
+     "prompt_tokens": 10561,
+     "completion_tokens": 188,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "answers": [
+    {
+     "category": "Active Directory / учётные записи",
+     "priority": "High",
+     "latency_ms": 2996,
+     "attempts": 1,
+     "prompt_tokens": 10572,
+     "completion_tokens": 280,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Active Directory / учётные записи",
+     "priority": "High",
+     "latency_ms": 3123,
+     "attempts": 1,
+     "prompt_tokens": 10569,
+     "completion_tokens": 280,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Active Directory / учётные записи",
+     "priority": "High",
+     "latency_ms": 3086,
+     "attempts": 1,
+     "prompt_tokens": 10566,
+     "completion_tokens": 289,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "answers": [
+    {
+     "category": "Network / VPN",
+     "priority": "Medium",
+     "latency_ms": 3335,
+     "attempts": 1,
+     "prompt_tokens": 10565,
+     "completion_tokens": 312,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Network / VPN",
+     "priority": "Medium",
+     "latency_ms": 2748,
+     "attempts": 1,
+     "prompt_tokens": 10574,
+     "completion_tokens": 268,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Network / VPN",
+     "priority": "Medium",
+     "latency_ms": 2987,
+     "attempts": 1,
+     "prompt_tokens": 10565,
+     "completion_tokens": 297,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "answers": [
+    {
+     "category": "Email / Outlook",
+     "priority": "Medium",
+     "latency_ms": 3338,
+     "attempts": 1,
+     "prompt_tokens": 10566,
+     "completion_tokens": 261,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Email / Outlook",
+     "priority": "Medium",
+     "latency_ms": 2811,
+     "attempts": 1,
+     "prompt_tokens": 10566,
+     "completion_tokens": 261,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Email / Outlook",
+     "priority": "Medium",
+     "latency_ms": 3126,
+     "attempts": 1,
+     "prompt_tokens": 10569,
+     "completion_tokens": 313,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "answers": [
+    {
+     "category": "Email / Outlook",
+     "priority": "Low",
+     "latency_ms": 2113,
+     "attempts": 1,
+     "prompt_tokens": 10568,
+     "completion_tokens": 188,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Email / Outlook",
+     "priority": "Low",
+     "latency_ms": 1821,
+     "attempts": 1,
+     "prompt_tokens": 10565,
+     "completion_tokens": 188,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Email / Outlook",
+     "priority": "Low",
+     "latency_ms": 2088,
+     "attempts": 1,
+     "prompt_tokens": 10559,
+     "completion_tokens": 187,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "answers": [
+    {
+     "category": "Email / Outlook",
+     "priority": "Critical",
+     "latency_ms": 2416,
+     "attempts": 1,
+     "prompt_tokens": 10570,
+     "completion_tokens": 229,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Email / Outlook",
+     "priority": "Critical",
+     "latency_ms": 2732,
+     "attempts": 1,
+     "prompt_tokens": 10570,
+     "completion_tokens": 233,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Email / Outlook",
+     "priority": "Critical",
+     "latency_ms": 2323,
+     "attempts": 1,
+     "prompt_tokens": 10570,
+     "completion_tokens": 212,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "answers": [
+    {
+     "category": "Email / Outlook",
+     "priority": "Medium",
+     "latency_ms": 2350,
+     "attempts": 1,
+     "prompt_tokens": 10563,
+     "completion_tokens": 249,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Email / Outlook",
+     "priority": "Medium",
+     "latency_ms": 2020,
+     "attempts": 1,
+     "prompt_tokens": 10557,
+     "completion_tokens": 188,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Email / Outlook",
+     "priority": "Medium",
+     "latency_ms": 2469,
+     "attempts": 1,
+     "prompt_tokens": 10560,
+     "completion_tokens": 197,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "answers": [
+    {
+     "category": "Email / Outlook",
+     "priority": "Medium",
+     "latency_ms": 2778,
+     "attempts": 1,
+     "prompt_tokens": 10568,
+     "completion_tokens": 292,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Email / Outlook",
+     "priority": "Medium",
+     "latency_ms": 2843,
+     "attempts": 1,
+     "prompt_tokens": 10571,
+     "completion_tokens": 298,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Email / Outlook",
+     "priority": "Medium",
+     "latency_ms": 2524,
+     "attempts": 1,
+     "prompt_tokens": 10571,
+     "completion_tokens": 233,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "answers": [
+    {
+     "category": "Network / VPN",
+     "priority": "High",
+     "latency_ms": 2966,
+     "attempts": 1,
+     "prompt_tokens": 10566,
+     "completion_tokens": 244,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Network / VPN",
+     "priority": "High",
+     "latency_ms": 2813,
+     "attempts": 1,
+     "prompt_tokens": 10575,
+     "completion_tokens": 246,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Network / VPN",
+     "priority": "High",
+     "latency_ms": 2856,
+     "attempts": 1,
+     "prompt_tokens": 10572,
+     "completion_tokens": 273,
+     "cached_tokens": 0,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "answers": [
+    {
+     "category": "Network / VPN",
+     "priority": "Medium",
+     "latency_ms": 2604,
+     "attempts": 1,
+     "prompt_tokens": 10564,
+     "completion_tokens": 265,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Network / VPN",
+     "priority": "Medium",
+     "latency_ms": 2925,
+     "attempts": 1,
+     "prompt_tokens": 10570,
+     "completion_tokens": 284,
+     "cached_tokens": 0,
+     "quality_flags": []
+    },
+    {
+     "category": "Network / VPN",
+     "priority": "Medium",
+     "latency_ms": 2915,
+     "attempts": 1,
+     "prompt_tokens": 10564,
+     "completion_tokens": 275,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 14,
+   "answers": [
+    {
+     "category": "Network / VPN",
+     "priority": "Medium",
+     "latency_ms": 2630,
+     "attempts": 1,
+     "prompt_tokens": 10572,
+     "completion_tokens": 189,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Network / VPN",
+     "priority": "Medium",
+     "latency_ms": 2637,
+     "attempts": 1,
+     "prompt_tokens": 10566,
+     "completion_tokens": 217,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Network / VPN",
+     "priority": "Medium",
+     "latency_ms": 2234,
+     "attempts": 1,
+     "prompt_tokens": 10563,
+     "completion_tokens": 192,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 15,
+   "answers": [
+    {
+     "category": "Network / VPN",
+     "priority": "Critical",
+     "latency_ms": 2667,
+     "attempts": 1,
+     "prompt_tokens": 10571,
+     "completion_tokens": 239,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Network / VPN",
+     "priority": "Critical",
+     "latency_ms": 2429,
+     "attempts": 1,
+     "prompt_tokens": 10568,
+     "completion_tokens": 248,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Network / VPN",
+     "priority": "Critical",
+     "latency_ms": 2954,
+     "attempts": 1,
+     "prompt_tokens": 10568,
+     "completion_tokens": 253,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 16,
+   "answers": [
+    {
+     "category": "Network / VPN",
+     "priority": "Medium",
+     "latency_ms": 2934,
+     "attempts": 1,
+     "prompt_tokens": 10561,
+     "completion_tokens": 289,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Network / VPN",
+     "priority": "Medium",
+     "latency_ms": 2944,
+     "attempts": 1,
+     "prompt_tokens": 10561,
+     "completion_tokens": 281,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Network / VPN",
+     "priority": "Medium",
+     "latency_ms": 2518,
+     "attempts": 1,
+     "prompt_tokens": 10561,
+     "completion_tokens": 267,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 17,
+   "answers": [
+    {
+     "category": "Microsoft 365 / Teams",
+     "priority": "Medium",
+     "latency_ms": 2798,
+     "attempts": 1,
+     "prompt_tokens": 10562,
+     "completion_tokens": 267,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Microsoft 365 / Teams",
+     "priority": "Medium",
+     "latency_ms": 2562,
+     "attempts": 1,
+     "prompt_tokens": 10568,
+     "completion_tokens": 269,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Microsoft 365 / Teams",
+     "priority": "Medium",
+     "latency_ms": 2673,
+     "attempts": 1,
+     "prompt_tokens": 10556,
+     "completion_tokens": 264,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 18,
+   "answers": [
+    {
+     "category": "Microsoft 365 / Teams",
+     "priority": "Medium",
+     "latency_ms": 2680,
+     "attempts": 1,
+     "prompt_tokens": 10567,
+     "completion_tokens": 275,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Microsoft 365 / Teams",
+     "priority": "Medium",
+     "latency_ms": 2752,
+     "attempts": 1,
+     "prompt_tokens": 10570,
+     "completion_tokens": 270,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Microsoft 365 / Teams",
+     "priority": "Medium",
+     "latency_ms": 2893,
+     "attempts": 1,
+     "prompt_tokens": 10573,
+     "completion_tokens": 265,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 19,
+   "answers": [
+    {
+     "category": "Microsoft 365 / Teams",
+     "priority": "Low",
+     "latency_ms": 2305,
+     "attempts": 1,
+     "prompt_tokens": 10558,
+     "completion_tokens": 218,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Microsoft 365 / Teams",
+     "priority": "Low",
+     "latency_ms": 2566,
+     "attempts": 1,
+     "prompt_tokens": 10564,
+     "completion_tokens": 212,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Microsoft 365 / Teams",
+     "priority": "Low",
+     "latency_ms": 3138,
+     "attempts": 1,
+     "prompt_tokens": 10561,
+     "completion_tokens": 236,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 20,
+   "answers": [
+    {
+     "category": "Microsoft 365 / Teams",
+     "priority": "High",
+     "latency_ms": 2575,
+     "attempts": 1,
+     "prompt_tokens": 10564,
+     "completion_tokens": 208,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Microsoft 365 / Teams",
+     "priority": "High",
+     "latency_ms": 2883,
+     "attempts": 1,
+     "prompt_tokens": 10570,
+     "completion_tokens": 241,
+     "cached_tokens": 3968,
+     "quality_flags": []
+    },
+    {
+     "category": "Microsoft 365 / Teams",
+     "priority": "High",
+     "latency_ms": 3010,
+     "attempts": 1,
+     "prompt_tokens": 10564,
+     "completion_tokens": 266,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 21,
+   "answers": [
+    {
+     "category": "Microsoft 365 / Teams",
+     "priority": "Medium",
+     "latency_ms": 2560,
+     "attempts": 1,
+     "prompt_tokens": 10566,
+     "completion_tokens": 238,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Microsoft 365 / Teams",
+     "priority": "Medium",
+     "latency_ms": 3648,
+     "attempts": 1,
+     "prompt_tokens": 10566,
+     "completion_tokens": 276,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Microsoft 365 / Teams",
+     "priority": "Medium",
+     "latency_ms": 3225,
+     "attempts": 1,
+     "prompt_tokens": 10569,
+     "completion_tokens": 273,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 22,
+   "answers": [
+    {
+     "category": "IT Services / корпоративные системы",
+     "priority": "High",
+     "latency_ms": 3425,
+     "attempts": 1,
+     "prompt_tokens": 10566,
+     "completion_tokens": 273,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "IT Services / корпоративные системы",
+     "priority": "High",
+     "latency_ms": 2809,
+     "attempts": 1,
+     "prompt_tokens": 10560,
+     "completion_tokens": 243,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "IT Services / корпоративные системы",
+     "priority": "High",
+     "latency_ms": 2935,
+     "attempts": 1,
+     "prompt_tokens": 10569,
+     "completion_tokens": 263,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 23,
+   "answers": [
+    {
+     "category": "IT Services / корпоративные системы",
+     "priority": "High",
+     "latency_ms": 3248,
+     "attempts": 1,
+     "prompt_tokens": 10567,
+     "completion_tokens": 275,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "IT Services / корпоративные системы",
+     "priority": "High",
+     "latency_ms": 3089,
+     "attempts": 1,
+     "prompt_tokens": 10573,
+     "completion_tokens": 289,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "IT Services / корпоративные системы",
+     "priority": "High",
+     "latency_ms": 3138,
+     "attempts": 1,
+     "prompt_tokens": 10567,
+     "completion_tokens": 289,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 24,
+   "answers": [
+    {
+     "category": "IT Services / корпоративные системы",
+     "priority": "Low",
+     "latency_ms": 2417,
+     "attempts": 1,
+     "prompt_tokens": 10562,
+     "completion_tokens": 195,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "IT Services / корпоративные системы",
+     "priority": "Low",
+     "latency_ms": 2132,
+     "attempts": 1,
+     "prompt_tokens": 10556,
+     "completion_tokens": 193,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "IT Services / корпоративные системы",
+     "priority": "Low",
+     "latency_ms": 2639,
+     "attempts": 1,
+     "prompt_tokens": 10559,
+     "completion_tokens": 178,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 25,
+   "answers": [
+    {
+     "category": "IT Services / корпоративные системы",
+     "priority": "Medium",
+     "latency_ms": 3034,
+     "attempts": 1,
+     "prompt_tokens": 10554,
+     "completion_tokens": 222,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "IT Services / корпоративные системы",
+     "priority": "Medium",
+     "latency_ms": 2680,
+     "attempts": 1,
+     "prompt_tokens": 10557,
+     "completion_tokens": 241,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "IT Services / корпоративные системы",
+     "priority": "Medium",
+     "latency_ms": 3045,
+     "attempts": 1,
+     "prompt_tokens": 10566,
+     "completion_tokens": 246,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 26,
+   "answers": [
+    {
+     "category": "IT Services / корпоративные системы",
+     "priority": "High",
+     "latency_ms": 3960,
+     "attempts": 1,
+     "prompt_tokens": 10568,
+     "completion_tokens": 343,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "IT Services / корпоративные системы",
+     "priority": "High",
+     "latency_ms": 3532,
+     "attempts": 1,
+     "prompt_tokens": 10565,
+     "completion_tokens": 339,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "IT Services / корпоративные системы",
+     "priority": "High",
+     "latency_ms": 3501,
+     "attempts": 1,
+     "prompt_tokens": 10565,
+     "completion_tokens": 308,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 27,
+   "answers": [
+    {
+     "category": "Workstation / рабочее место",
+     "priority": "High",
+     "latency_ms": 2921,
+     "attempts": 1,
+     "prompt_tokens": 10562,
+     "completion_tokens": 279,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Workstation / рабочее место",
+     "priority": "High",
+     "latency_ms": 4040,
+     "attempts": 1,
+     "prompt_tokens": 10562,
+     "completion_tokens": 312,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Workstation / рабочее место",
+     "priority": "High",
+     "latency_ms": 3261,
+     "attempts": 1,
+     "prompt_tokens": 10562,
+     "completion_tokens": 272,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 28,
+   "answers": [
+    {
+     "category": "Workstation / рабочее место",
+     "priority": "High",
+     "latency_ms": 2934,
+     "attempts": 1,
+     "prompt_tokens": 10564,
+     "completion_tokens": 207,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Workstation / рабочее место",
+     "priority": "High",
+     "latency_ms": 3539,
+     "attempts": 1,
+     "prompt_tokens": 10564,
+     "completion_tokens": 221,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Workstation / рабочее место",
+     "priority": "High",
+     "latency_ms": 2562,
+     "attempts": 1,
+     "prompt_tokens": 10564,
+     "completion_tokens": 235,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 29,
+   "answers": [
+    {
+     "category": "Workstation / рабочее место",
+     "priority": "Medium",
+     "latency_ms": 3307,
+     "attempts": 1,
+     "prompt_tokens": 10558,
+     "completion_tokens": 217,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Workstation / рабочее место",
+     "priority": "Medium",
+     "latency_ms": 2380,
+     "attempts": 1,
+     "prompt_tokens": 10564,
+     "completion_tokens": 215,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Workstation / рабочее место",
+     "priority": "Medium",
+     "latency_ms": 2232,
+     "attempts": 1,
+     "prompt_tokens": 10561,
+     "completion_tokens": 209,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 30,
+   "answers": [
+    {
+     "category": "Workstation / рабочее место",
+     "priority": "Low",
+     "latency_ms": 1998,
+     "attempts": 1,
+     "prompt_tokens": 10562,
+     "completion_tokens": 172,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Workstation / рабочее место",
+     "priority": "Low",
+     "latency_ms": 1988,
+     "attempts": 1,
+     "prompt_tokens": 10562,
+     "completion_tokens": 175,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Workstation / рабочее место",
+     "priority": "Low",
+     "latency_ms": 2193,
+     "attempts": 1,
+     "prompt_tokens": 10568,
+     "completion_tokens": 170,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 31,
+   "answers": [
+    {
+     "category": "Workstation / рабочее место",
+     "priority": "High",
+     "latency_ms": 2040,
+     "attempts": 1,
+     "prompt_tokens": 10566,
+     "completion_tokens": 183,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Workstation / рабочее место",
+     "priority": "High",
+     "latency_ms": 2239,
+     "attempts": 1,
+     "prompt_tokens": 10557,
+     "completion_tokens": 211,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Workstation / рабочее место",
+     "priority": "High",
+     "latency_ms": 2262,
+     "attempts": 1,
+     "prompt_tokens": 10560,
+     "completion_tokens": 198,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 32,
+   "answers": [
+    {
+     "category": "Workstation / рабочее место",
+     "priority": "Medium",
+     "latency_ms": 4790,
+     "attempts": 1,
+     "prompt_tokens": 10559,
+     "completion_tokens": 320,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Workstation / рабочее место",
+     "priority": "Medium",
+     "latency_ms": 16761,
+     "attempts": 1,
+     "prompt_tokens": 10559,
+     "completion_tokens": 249,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Workstation / рабочее место",
+     "priority": "Medium",
+     "latency_ms": 2848,
+     "attempts": 1,
+     "prompt_tokens": 10559,
+     "completion_tokens": 255,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 33,
+   "answers": [
+    {
+     "category": "Other / другое",
+     "priority": "Low",
+     "latency_ms": 1907,
+     "attempts": 1,
+     "prompt_tokens": 10560,
+     "completion_tokens": 183,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Other / другое",
+     "priority": "Low",
+     "latency_ms": 2436,
+     "attempts": 1,
+     "prompt_tokens": 10560,
+     "completion_tokens": 173,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Other / другое",
+     "priority": "Low",
+     "latency_ms": 2052,
+     "attempts": 1,
+     "prompt_tokens": 10560,
+     "completion_tokens": 168,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 34,
+   "answers": [
+    {
+     "category": "Other / другое",
+     "priority": "Low",
+     "latency_ms": 1872,
+     "attempts": 1,
+     "prompt_tokens": 10557,
+     "completion_tokens": 146,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Other / другое",
+     "priority": "Low",
+     "latency_ms": 1899,
+     "attempts": 1,
+     "prompt_tokens": 10560,
+     "completion_tokens": 163,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Other / другое",
+     "priority": "Low",
+     "latency_ms": 2035,
+     "attempts": 1,
+     "prompt_tokens": 10560,
+     "completion_tokens": 155,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 35,
+   "answers": [
+    {
+     "category": "Other / другое",
+     "priority": "Low",
+     "latency_ms": 2140,
+     "attempts": 1,
+     "prompt_tokens": 10556,
+     "completion_tokens": 182,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Other / другое",
+     "priority": "Low",
+     "latency_ms": 2121,
+     "attempts": 1,
+     "prompt_tokens": 10553,
+     "completion_tokens": 185,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Other / другое",
+     "priority": "Low",
+     "latency_ms": 2760,
+     "attempts": 1,
+     "prompt_tokens": 10553,
+     "completion_tokens": 192,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 36,
+   "answers": [
+    {
+     "category": "Other / другое",
+     "priority": "Low",
+     "latency_ms": 2315,
+     "attempts": 1,
+     "prompt_tokens": 10565,
+     "completion_tokens": 182,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Other / другое",
+     "priority": "Low",
+     "latency_ms": 2106,
+     "attempts": 1,
+     "prompt_tokens": 10562,
+     "completion_tokens": 170,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Other / другое",
+     "priority": "Low",
+     "latency_ms": 2316,
+     "attempts": 1,
+     "prompt_tokens": 10556,
+     "completion_tokens": 197,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 37,
+   "answers": [
+    {
+     "category": "Active Directory / учётные записи",
+     "priority": "High",
+     "latency_ms": 3581,
+     "attempts": 1,
+     "prompt_tokens": 10576,
+     "completion_tokens": 283,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Active Directory / учётные записи",
+     "priority": "High",
+     "latency_ms": 6123,
+     "attempts": 2,
+     "prompt_tokens": 21511,
+     "completion_tokens": 548,
+     "cached_tokens": 20736,
+     "quality_flags": []
+    },
+    {
+     "category": "Active Directory / учётные записи",
+     "priority": "High",
+     "latency_ms": 4171,
+     "attempts": 1,
+     "prompt_tokens": 10570,
+     "completion_tokens": 310,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 38,
+   "answers": [
+    {
+     "category": "Network / VPN",
+     "priority": "Critical",
+     "latency_ms": 3937,
+     "attempts": 1,
+     "prompt_tokens": 10567,
+     "completion_tokens": 294,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Network / VPN",
+     "priority": "Critical",
+     "latency_ms": 3369,
+     "attempts": 1,
+     "prompt_tokens": 10567,
+     "completion_tokens": 295,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Network / VPN",
+     "priority": "Critical",
+     "latency_ms": 3865,
+     "attempts": 1,
+     "prompt_tokens": 10570,
+     "completion_tokens": 302,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  },
+  {
+   "id": 39,
+   "answers": [
+    {
+     "category": "Email / Outlook",
+     "priority": "Low",
+     "latency_ms": 2844,
+     "attempts": 1,
+     "prompt_tokens": 10570,
+     "completion_tokens": 227,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Email / Outlook",
+     "priority": "Low",
+     "latency_ms": 2405,
+     "attempts": 1,
+     "prompt_tokens": 10570,
+     "completion_tokens": 223,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    },
+    {
+     "category": "Email / Outlook",
+     "priority": "Low",
+     "latency_ms": 2700,
+     "attempts": 1,
+     "prompt_tokens": 10567,
+     "completion_tokens": 225,
+     "cached_tokens": 10112,
+     "quality_flags": []
+    }
+   ]
+  }
+ ]
+}

@@ -1,19 +1,17 @@
-"""Оценка на размеченном наборе data/eval_set.json и сравнение моделей.
+"""Оценка на размеченном наборе data/eval_set.json: каждый текст прогоняется 3 раза на модели из LLM_MODEL.
 
 Запуск из корня проекта:
-    python scripts/run_eval.py            # прогон всех моделей из EVAL_MODELS и отчёты
-    python scripts/run_eval.py --report   # только пересобрать отчёты из сохранённых прогонов, без запросов к API
+    python scripts/run_eval.py            # прогон и отчёт
+    python scripts/run_eval.py --report   # только пересобрать отчёт из сохранённого прогона, без запросов к API
 
-EVAL_MODELS — модели через запятую, по умолчанию gpt-4.1-mini,gpt-5-mini. Каждый текст прогоняется 3 раза.
-Сырые результаты: results/eval_runs/<модель>.json.
-Отчёты: results/eval.md (первая модель списка) и results/model_comparison.md (все модели).
-Набор не используется для настройки промпта.
+Сырые результаты: results/eval_runs/<модель>.json. Отчёт: results/eval.md — точность категории,
+приоритет в допустимых пределах, стабильность, разбивка по языкам, ошибки, время ответа, токены,
+доля кэша и стоимость. Набор не используется для настройки промпта.
 """
 
 import dataclasses
 import json
 import math
-import os
 import sys
 from collections import Counter
 from pathlib import Path
@@ -29,16 +27,12 @@ from helpdesk.llm import LLMClient  # noqa: E402
 RUNS = 3
 DATA = ROOT / "data" / "eval_set.json"
 RAW_DIR = ROOT / "results" / "eval_runs"
-DEFAULT_MODELS = "gpt-4.1-mini,gpt-5-mini"
 
 # Цены и курс подтверждены вручную, с датой и источником; в код приложения они не попадают.
 PRICE_SOURCE = "https://developers.openai.com/api/docs/pricing"
 PRICE_DATE = "09.12.2026"
-PRICE_NOTE = "тариф Standard, за 1 млн токенов, обе модели на странице помечены как Deprecated"
-PRICES = {
-    "gpt-4.1-mini": Prices(0.40, 1.60, 0.10),
-    "gpt-5-mini": Prices(0.25, 2.00, 0.025),
-}
+PRICE_NOTE = "тариф Standard, за 1 млн токенов; на странице модель помечена как Deprecated"
+PRICES = {"gpt-4.1-mini": Prices(0.40, 1.60, 0.10)}
 KZT_PER_USD = 463.09
 RATE_DATE = "09.12.2026"
 RATE_SOURCE = "https://nationalbank.kz/ru/exchangerates/ezhednevnye-oficialnye-rynochnye-kursy-valyut"
@@ -144,30 +138,31 @@ def pairs(record: dict) -> list[tuple[str, str]]:
     return [(a["category"], a["priority"]) for a in record["answers"]]
 
 
-def run_model(model: str, cases: list[dict]) -> dict:
-    settings = dataclasses.replace(load_settings(), model=model)
-    client = LLMClient(settings)
+def _answer(case: dict, client: LLMClient) -> dict:
+    try:
+        card = analyze_ticket(case["text"], client=client)
+    except HelpDeskError as error:
+        return {"category": "ошибка", "priority": "ошибка", "error": type(error).__name__}
+    return {
+        "category": card.category.value,
+        "priority": card.priority.value,
+        "latency_ms": card.latency_ms,
+        "attempts": card.attempts,
+        "prompt_tokens": card.prompt_tokens,
+        "completion_tokens": card.completion_tokens,
+        "cached_tokens": card.cached_tokens,
+        "quality_flags": list(card.quality_flags),
+    }
+
+
+def run_model(cases: list[dict]) -> dict:
+    client = LLMClient(load_settings())
     records = []
     for case in cases:
-        answers = []
-        for _ in range(RUNS):
-            try:
-                card = analyze_ticket(case["text"], client=client)
-                answers.append({
-                    "category": card.category.value,
-                    "priority": card.priority.value,
-                    "latency_ms": card.latency_ms,
-                    "attempts": card.attempts,
-                    "prompt_tokens": card.prompt_tokens,
-                    "completion_tokens": card.completion_tokens,
-                    "cached_tokens": card.cached_tokens,
-                    "quality_flags": list(getattr(card, "quality_flags", [])),
-                })
-            except HelpDeskError as error:
-                answers.append({"category": "ошибка", "priority": "ошибка", "error": type(error).__name__})
+        answers = [_answer(case, client) for _ in range(RUNS)]
         records.append({"id": case["id"], "answers": answers})
-        print(model, case["id"], [(a["category"], a["priority"]) for a in answers])
-    return {"model": model, "response_mode": client.response_mode, "runs": RUNS, "records": records}
+        print(client.model, case["id"], [(a["category"], a["priority"]) for a in answers], flush=True)
+    return {"model": client.model, "response_mode": client.response_mode, "runs": RUNS, "records": records}
 
 
 def money(usd: float) -> str:
@@ -176,6 +171,10 @@ def money(usd: float) -> str:
 
 def tenge(usd: float) -> str:
     return f"{usd * KZT_PER_USD:,.0f} ₸".replace(",", " ")
+
+
+def number(value: float) -> str:
+    return f"{value:,.0f}".replace(",", " ")
 
 
 def percent(value: float) -> str:
@@ -191,8 +190,7 @@ def eval_report(cases: list[dict], data: dict) -> str:
         f"Набор: [data/eval_set.json](../data/eval_set.json), {len(cases)} обращений (7 категорий, 4 приоритета, "
         f"{', '.join(f'{LANGUAGE_LABELS[k]} — {v}' for k, v in Counter(c['language'] for c in cases).items())}). Каждое прогнано {data['runs']} раза, всего {m['total']} ответов. "
         f"Модель `{data['model']}`, режим `{data['response_mode']}`. Промпт под набор не настраивался; "
-        "это первый прогон после последней правки промпта. Сравнение моделей — "
-        "[model_comparison.md](model_comparison.md).",
+        "это первый прогон после последней правки промпта.",
         "",
         f"- Точность категории: **{percent(m['category_accuracy'])}** ответов.",
         f"- Приоритет в допустимых пределах: **{percent(m['priority_in_range'])}** ответов.",
@@ -223,51 +221,48 @@ def eval_report(cases: list[dict], data: dict) -> str:
             expected = f"{case['category']} / {' или '.join(case['priorities'])}"
             note = f" ({case['note']})" if case["note"] else ""
             lines.append(f"| {case['id']} | {case['language']} | {case['text']}{note} | {expected} | {got} |")
+    lines += cost_section(data)
+    lines += breakdown_section(cases, data)
     return "\n".join(lines) + "\n"
 
 
-def comparison_rows(cases: list[dict], results: list[dict]) -> list[dict]:
-    rows = []
-    for data in results:
-        m = summarize(cases, {r["id"]: pairs(r) for r in data["records"]})
-        answers = [a for r in data["records"] for a in r["answers"]]
-        rows.append({"model": data["model"], "metrics": m, "usage": usage_stats(answers, PRICES.get(data["model"]))})
-    return rows
-
-
-def comparison_table(rows: list[dict]) -> list[str]:
+def cost_section(data: dict) -> list[str]:
+    answers = [a for r in data["records"] for a in r["answers"]]
+    prices = PRICES.get(data["model"])
+    u = usage_stats(answers, prices)
     lines = [
-        "| Показатель | " + " | ".join(f"`{r['model']}`" for r in rows) + " |",
-        "|---|" + "---|" * len(rows),
+        "",
+        "## Время, токены и стоимость",
+        "",
+        "Время — от отправки запроса до готового ответа, включая повторный запрос, если он был; токены и стоимость — "
+        "сумма по попыткам одного ответа. Запросы шли последовательно.",
+        "",
+        "| Показатель | Значение |",
+        "|---|---|",
+        f"| Ответов без ошибки | {u['answers']} из {len(answers)} |",
+        f"| Ответов с повторным запросом | {percent(u['retries'])} |",
+        f"| Время ответа, среднее | {u['latency_mean']:.1f} с |",
+        f"| Время ответа, 95-й процентиль | {u['latency_p95']:.1f} с |",
+        f"| Входные токены, среднее | {number(u['prompt'])} |",
+        f"| Выходные токены, среднее | {number(u['completion'])} |",
+        f"| Доля кэшированных входных токенов | {percent(u['cached_share'])} |",
     ]
-
-    def row(name, render):
-        lines.append(f"| {name} | " + " | ".join(render(r) for r in rows) + " |")
-
-    row("Точность категории", lambda r: percent(r["metrics"]["category_accuracy"]))
-    row("Приоритет в допустимых пределах", lambda r: percent(r["metrics"]["priority_in_range"]))
-    row("Стабильные ответы (обращений)", lambda r: percent(r["metrics"]["stable_share"]))
-    row("Ответов без ошибки", lambda r: f"{r['usage']['answers']} из {r['metrics']['total']}")
-    row("Повторный запрос", lambda r: percent(r["usage"]["retries"]))
-    row("Время ответа, среднее", lambda r: f"{r['usage']['latency_mean']:.1f} с")
-    row("Время ответа, 95-й процентиль", lambda r: f"{r['usage']['latency_p95']:.1f} с")
-    row("Входные токены, среднее", lambda r: f"{r['usage']['prompt']:,.0f}".replace(",", " "))
-    row("Выходные токены, среднее", lambda r: f"{r['usage']['completion']:,.0f}".replace(",", " "))
-    row("Доля кэшированных входных", lambda r: percent(r["usage"]["cached_share"]))
-
-    def cost(r, factor, kzt=False):
-        usd = r["usage"]["cost"]
-        if usd is None:
-            return "цена не задана"
-        return tenge(usd * factor) if kzt else money(usd * factor)
-
-    row("Стоимость одного обращения", lambda r: cost(r, 1))
-    row(f"{TICKETS_PER_DAY} обращений в день, $", lambda r: cost(r, TICKETS_PER_DAY))
-    row(f"{TICKETS_PER_DAY} обращений в день, ₸", lambda r: cost(r, TICKETS_PER_DAY, kzt=True))
-    row(f"{TICKETS_PER_DAY} обращений в день за месяц ({DAYS_PER_MONTH} дней), $",
-        lambda r: cost(r, TICKETS_PER_DAY * DAYS_PER_MONTH))
-    row(f"{TICKETS_PER_DAY} обращений в день за месяц ({DAYS_PER_MONTH} дней), ₸",
-        lambda r: cost(r, TICKETS_PER_DAY * DAYS_PER_MONTH, kzt=True))
+    if u["cost"] is None:
+        return lines + ["", f"Цена для `{data['model']}` не задана в скрипте, стоимость не считается."]
+    usd = u["cost"]
+    month = TICKETS_PER_DAY * DAYS_PER_MONTH
+    lines += [
+        f"| Стоимость одного обращения | {money(usd)} ({usd * KZT_PER_USD:.2f} ₸) |",
+        f"| {number(TICKETS_PER_DAY)} обращений в день | {money(usd * TICKETS_PER_DAY)} / {tenge(usd * TICKETS_PER_DAY)} |",
+        f"| {number(TICKETS_PER_DAY)} обращений в день, месяц ({DAYS_PER_MONTH} дней) | {money(usd * month)} / {tenge(usd * month)} |",
+        "",
+        f"Цены `{data['model']}`: вход ${prices.input_per_million}, выход ${prices.output_per_million}, "
+        f"кэшированный вход ${prices.cached_input_per_million} ({PRICE_NOTE}). Источник: {PRICE_SOURCE}, "
+        f"по состоянию на {PRICE_DATE}. Курс: 1 USD = {KZT_PER_USD} KZT, официальный курс Национального Банка "
+        f"Казахстана на {RATE_DATE} ({RATE_SOURCE}). Стоимость в день и в месяц — стоимость одного обращения "
+        f"× {number(TICKETS_PER_DAY)} и × {number(month)}; пересчёты после ответов на уточнения сюда не входят "
+        "(с ними — формула в [docs/SCALING.md](../docs/SCALING.md)).",
+    ]
     return lines
 
 
@@ -288,42 +283,11 @@ def input_breakdown(cases: list[dict], prompt_tokens: float) -> dict | None:
     return {"system": system, "examples": examples, "ticket": ticket, "rest": prompt_tokens - system - examples - ticket}
 
 
-def comparison_report(cases: list[dict], results: list[dict]) -> str:
-    rows = comparison_rows(cases, results)
-    lines = [
-        "# Сравнение моделей",
-        "",
-        f"Набор [data/eval_set.json](../data/eval_set.json): {len(cases)} обращений, каждое по {RUNS} раза на модель, "
-        "один и тот же промпт и код. Это первый прогон каждой модели после последней правки промпта, без перезапусков. "
-        "Время ответа — от отправки запроса до готового ответа, включая повторный запрос, если он был; "
-        "токены и стоимость — сумма по попыткам одного ответа.",
-        "",
-    ]
-    lines += comparison_table(rows)
-    for data in results:
-        lines += ["", f"По языкам, `{data['model']}`:", ""] + language_table(cases, data["records"])
-    prices = "; ".join(
-        f"`{model}`: вход ${p.input_per_million}, выход ${p.output_per_million}, кэшированный вход ${p.cached_input_per_million}"
-        for model, p in PRICES.items()
-    )
-    lines += [
-        "",
-        f"Цены: {prices} ({PRICE_NOTE}). Источник: {PRICE_SOURCE}, по состоянию на {PRICE_DATE}. "
-        f"Курс: 1 USD = {KZT_PER_USD} KZT, официальный курс Национального Банка Казахстана на {RATE_DATE} ({RATE_SOURCE}). "
-        f"Стоимость в день и в месяц — стоимость одного обращения × {TICKETS_PER_DAY} и × {TICKETS_PER_DAY * DAYS_PER_MONTH}; "
-        "пересчёты после ответов на уточнения сюда не входят (с ними — см. формулу в [docs/SCALING.md](../docs/SCALING.md)).",
-        "",
-        "## Вывод",
-        "",
-        "(пишется вручную по таблице выше после прогона; при пересборке отчёта через --report раздел нужно перенести)",
-    ]
-    lines += breakdown_section(cases, rows)
-    return "\n".join(lines) + "\n"
-
-
-def breakdown_section(cases: list[dict], rows: list[dict]) -> list[str]:
-    first = rows[0]
-    total = first["usage"]["prompt_single"]
+def breakdown_section(cases: list[dict], data: dict) -> list[str]:
+    answers = [a for r in data["records"] for a in r["answers"]]
+    prices = PRICES.get(data["model"])
+    u = usage_stats(answers, prices)
+    total = u["prompt_single"]
     parts = input_breakdown(cases, total)
     lines = ["", "## Почему 10 тысяч токенов на обращение", ""]
     if parts is None:
@@ -333,7 +297,7 @@ def breakdown_section(cases: list[dict], rows: list[dict]) -> list[str]:
         return f"{value:,.0f} ({value / total:.0%})".replace(",", " ")
 
     lines.append(
-        f"Входной объём одного запроса у `{first['model']}` (ответы без повторной попытки) — в среднем {total:,.0f} токенов. ".replace(",", " ")
+        f"Входной объём одного запроса (ответы без повторной попытки) — в среднем {total:,.0f} токенов. ".replace(",", " ")
         + f"Системный промпт с правилами и таблицей факторов приоритета — {share(parts['system'])}; "
         f"шесть few-shot примеров (обращение и полный JSON-ответ) — {share(parts['examples'])}; "
         f"само обращение с разделителями и напоминаниями — {share(parts['ticket'])}; "
@@ -341,17 +305,23 @@ def breakdown_section(cases: list[dict], rows: list[dict]) -> list[str]:
         "и служебная разметка сообщений. Текст сообщений посчитан tiktoken (`o200k_base`), остаток — "
         "разница с числом, которое вернул провайдер, поэтому это оценка."
     )
-    cache = "; ".join(f"`{r['model']}` — {percent(r['usage']['cached_share'])}" for r in rows)
-    lines += [
-        "",
+    text = (
         "Всё, кроме последнего сообщения, одинаково для всех обращений: у few-shot примеров постоянные идентификаторы "
-        "блоков, а случайный идентификатор есть только в сообщении с самим обращением. Поэтому провайдер может брать "
-        f"начало запроса из кэша. Доля кэшированных входных токенов в этом прогоне: {cache}. Кэшированный токен стоит "
-        "в 4 раза дешевле обычного у `gpt-4.1-mini` и в 10 раз у `gpt-5-mini` (цены выше); стоимость в таблице "
-        "посчитана с учётом кэша. Кэш держится ограниченное время, поэтому при редких обращениях его доля ниже, "
-        "чем в этом прогоне, где запросы шли подряд.",
-    ]
-    return lines
+        "блоков, а случайный идентификатор есть только в сообщении с самим обращением. Поэтому провайдер берёт начало "
+        f"запроса из кэша: в этом прогоне из кэша пришло {percent(u['cached_share'])} входных токенов."
+    )
+    if u["cost"] is not None:
+        no_cache = sum(prices.cost(a["prompt_tokens"], a["completion_tokens"]) for a in answers if not a.get("error")) / u["answers"]
+        text += (
+            f" Кэшированный токен стоит в {prices.input_per_million / prices.cached_input_per_million:.0f} раза дешевле "
+            f"обычного, поэтому обращение обходится в {money(u['cost'])} вместо {money(no_cache)} без кэша "
+            f"(на {1 - u['cost'] / no_cache:.0%} дешевле)."
+        )
+    text += (
+        " Кэш держится ограниченное время, поэтому при редких обращениях его доля ниже, чем в этом прогоне, "
+        "где запросы шли подряд."
+    )
+    return lines + ["", text]
 
 
 def load_raw(model: str) -> dict | None:
@@ -362,30 +332,26 @@ def load_raw(model: str) -> dict | None:
 def main(argv: list[str]) -> int:
     setup_logging()
     cases = json.loads(DATA.read_text(encoding="utf-8"))["cases"]
-    models = [m.strip() for m in os.getenv("EVAL_MODELS", DEFAULT_MODELS).split(",") if m.strip()]
-    results = []
-    for model in models:
-        if "--report" in argv:
-            data = load_raw(model)
-            if data is None:
-                print(f"Нет сохранённого прогона для {model}")
-                continue
-        else:
-            try:
-                data = run_model(model, cases)
-            except HelpDeskError as error:
-                print(f"Ошибка: {error}")
-                return 1
-            RAW_DIR.mkdir(exist_ok=True)
-            (RAW_DIR / f"{model}.json").write_text(
-                json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n"
-            )
-        results.append(data)
-    if not results:
+    try:
+        model = load_settings().model
+    except HelpDeskError as error:
+        print(f"Ошибка: {error}")
         return 1
-    (ROOT / "results" / "eval.md").write_text(eval_report(cases, results[0]), encoding="utf-8", newline="\n")
-    report = comparison_report(cases, results)
-    (ROOT / "results" / "model_comparison.md").write_text(report, encoding="utf-8", newline="\n")
+    if "--report" in argv:
+        data = load_raw(model)
+        if data is None:
+            print(f"Нет сохранённого прогона для {model}")
+            return 1
+    else:
+        try:
+            data = run_model(cases)
+        except HelpDeskError as error:
+            print(f"Ошибка: {error}")
+            return 1
+        RAW_DIR.mkdir(exist_ok=True)
+        (RAW_DIR / f"{model}.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    report = eval_report(cases, data)
+    (ROOT / "results" / "eval.md").write_text(report, encoding="utf-8", newline="\n")
     print(report)
     return 0
 
