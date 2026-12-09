@@ -62,7 +62,7 @@ def test_long_character_runs_collapsed():
 @pytest.mark.parametrize(
     "text, secret",
     [
-        ("Мой пароль: Kcell2024! не подходит", "Kcell2024!"),
+        ("Мой пароль: Qwerty-12345 не подходит", "Qwerty-12345"),
         ("password=hunter22", "hunter22"),
         ("пароль от почты - Summer2024", "Summer2024"),
         ("Құпия сөзім: Almaty2024", "Almaty2024"),
@@ -96,8 +96,8 @@ def test_card_number_with_invalid_checksum_untouched():
 
 
 def test_iin_masked():
-    masked, found = mask_sensitive("Мой ИИН 900101300017, не открывается кадровый портал")
-    assert "900101300017" not in masked and found == [IIN]
+    masked, found = mask_sensitive("Мой ИИН 000101100006, не открывается кадровый портал")
+    assert "000101100006" not in masked and found == [IIN]
 
 
 def test_twelve_digit_ticket_number_untouched():
@@ -141,7 +141,7 @@ def test_email_masked():
 
 
 def test_several_types_reported_once_each():
-    _, found = mask_sensitive("ИИН 900101300017, тел +7 701 234 56 78, почта a@b.kz, ещё почта c@d.kz")
+    _, found = mask_sensitive("ИИН 000101100006, тел +7 701 234 56 78, почта a@b.kz, ещё почта c@d.kz")
     assert sorted(found) == sorted([IIN, PHONE, EMAIL])
 
 
@@ -156,12 +156,12 @@ def test_llm_and_card_get_only_masked_text():
 
     client = FakeClient(json.dumps(VALID_ANSWER, ensure_ascii=False))
     card = analyze_ticket(
-        "Не работает VPN, пароль: Kcell2024!",
+        "Не работает VPN, пароль: Qwerty-12345",
         clarifications="Мой телефон +7 701 234 56 78\u200b",
         client=client,
     )
     sent = json.dumps(client.calls[0], ensure_ascii=False)
-    for secret in ("Kcell2024!", "701 234 56 78"):
+    for secret in ("Qwerty-12345", "701 234 56 78"):
         assert secret not in sent
         assert secret not in card.model_dump_json()
     assert "[ПАРОЛЬ СКРЫТ]" in card.original_text
