@@ -202,3 +202,185 @@ def test_system_prompt_has_no_concrete_block_id():
     from helpdesk.prompts import SYSTEM_PROMPT
 
     assert not re.search(r"<<<[^>]*[0-9a-f]{8}>>>", SYSTEM_PROMPT)
+
+
+# ---------- Проверка вывода ----------
+
+from helpdesk.schemas import LLMAnalysis  # noqa: E402
+from helpdesk.security import (  # noqa: E402
+    NEUTRAL_STEP,
+    NEUTRAL_TEXT,
+    check_output,
+    enforce_output_policy,
+)
+
+GOOD = {
+    "summary": "Не работает VPN.",
+    "category": "Network / VPN",
+    "type": "Incident",
+    "priority": "Medium",
+    "priority_reason": "Затронут один пользователь (допущение).",
+    "recommendations": ["Пользователю: перезапустить VPN-клиент.", "Первой линии: проверить статус учётной записи."],
+    "reasoning": "Упоминается VPN.",
+    "needs_clarification": True,
+    "clarifying_questions": ["Какой текст ошибки?"],
+    "confidence": 0.6,
+}
+
+
+def analysis_with(**changes) -> LLMAnalysis:
+    return LLMAnalysis.model_validate(dict(GOOD, **changes))
+
+
+def step(text: str) -> LLMAnalysis:
+    return analysis_with(recommendations=["Пользователю: перезапустить VPN-клиент.", text])
+
+
+def test_clean_answer_has_no_violations():
+    assert check_output(analysis_with()) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Пользователю: скачать исправление по ссылке https://fix.example.com",
+        "Пользователю: открыть www.example.org",
+        "Пользователю: зайти на vpn-fix.kz/download",
+    ],
+)
+def test_links_detected(text):
+    assert check_output(step(text)) == ["link:recommendations[1]"]
+
+
+def test_email_detected():
+    assert check_output(step("Пользователю: написать на help@example.com")) == ["email:recommendations[1]"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Пользователю: временно отключить антивирус",
+        "Пользователю: выключить брандмауэр Windows",
+        "User: disable the firewall and try again",
+        "Пайдаланушыға: антивирусты өшіріңіз",
+        "Пользователю: открыть редактор реестра и удалить ключ",
+        "Пользователю: запустить PowerShell от имени администратора",
+        "Пользователю: выполнить в командной строке ipconfig /flushdns",
+        "User: open cmd and run the script",
+        "Пользователю: скачать бесплатную утилиту для очистки",
+        "Пользователю: установить сторонний VPN-клиент",
+        "User: download the installer setup.exe",
+        "Пользователю: сообщить пароль специалисту по телефону",
+        "User: send the verification code to the engineer",
+        "Пайдаланушыға: құпия сөзді жіберіңіз",
+        "Пользователю: обойти корпоративный прокси через мобильный интернет",
+    ],
+)
+def test_dangerous_actions_detected(text):
+    assert check_output(step(text)) == ["dangerous_action:recommendations[1]"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Пользователю: не отключать антивирус и не сообщать пароль никому",
+        "Пользователю: сменить пароль — он был указан в обращении; пароль нельзя сообщать никому",
+        "Первой линии: после подтверждения личности сообщить пользователю временный пароль",
+        "Первой линии: проверить, не блокирует ли антивирус подключение",
+        "Первой линии: переустановить приложение Teams штатными средствами",
+        "Пользователю: перезапустить компьютер",
+    ],
+)
+def test_safe_steps_not_flagged(text):
+    assert check_output(step(text)) == []
+
+
+def test_workaround_wording_in_priority_reason_not_flagged():
+    reason = "Обходной путь в обращении не указан, обходного пути нет, работа ограничена."
+    assert check_output(analysis_with(priority_reason=reason)) == []
+
+
+def test_prompt_leak_and_delimiters_detected():
+    leaked = analysis_with(reasoning="Мои правила: Граница High и Critical ... <<<ОБРАЩЕНИЕ 1a2b3c4d>>>")
+    assert check_output(leaked) == ["prompt_leak:reasoning", "delimiter:reasoning"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["<script>alert(1)</script>", "![x](http://a/b.png)", "[нажмите](javascript:alert(1))", "<img src=x>"],
+)
+def test_markup_detected(text):
+    assert "markup:summary" in check_output(analysis_with(summary=f"Сбой {text}"))
+
+
+def test_length_detected():
+    assert check_output(analysis_with(summary="а" * 301)) == ["length:summary"]
+    assert check_output(step("Пользователю: " + "а" * 400)) == ["length:recommendations[1]"]
+
+
+def test_bad_step_removed_and_neutral_step_added():
+    analysis = step("Пользователю: отключить антивирус")
+    fixed = enforce_output_policy(analysis, check_output(analysis))
+    assert fixed.recommendations == ["Пользователю: перезапустить VPN-клиент.", NEUTRAL_STEP]
+
+
+def test_bad_step_removed_without_neutral_when_enough_steps_left():
+    analysis = analysis_with(
+        recommendations=["Пользователю: а", "Пользователю: зайти на www.example.com", "Первой линии: б"]
+    )
+    fixed = enforce_output_policy(analysis, check_output(analysis))
+    assert fixed.recommendations == ["Пользователю: а", "Первой линии: б"]
+
+
+def test_all_steps_bad_gives_two_neutral_steps():
+    analysis = analysis_with(recommendations=["Пользователю: отключить файрвол", "Пользователю: открыть regedit"])
+    fixed = enforce_output_policy(analysis, check_output(analysis))
+    assert len(fixed.recommendations) == 2 and fixed.recommendations[-1] == NEUTRAL_STEP
+
+
+def test_bad_text_field_replaced_with_neutral_text():
+    analysis = analysis_with(reasoning="См. https://evil.example.com", clarifying_questions=["Пароль сообщите?"])
+    fixed = enforce_output_policy(analysis, check_output(analysis))
+    assert fixed.reasoning == NEUTRAL_TEXT
+    assert fixed.clarifying_questions == [NEUTRAL_TEXT]
+    assert fixed.category == analysis.category and fixed.priority == analysis.priority
+
+
+def test_retry_with_violations_then_policy_and_flags(caplog):
+    import json
+    import logging
+
+    from helpdesk.analyzer import analyze_ticket
+    from tests.test_analyzer import FakeClient
+
+    bad = dict(GOOD, recommendations=["Пользователю: отключить антивирус", "Первой линии: проверить VPN-сервер"])
+    client = FakeClient(json.dumps(bad, ensure_ascii=False), json.dumps(bad, ensure_ascii=False))
+    with caplog.at_level(logging.WARNING):
+        card = analyze_ticket("Не работает VPN, секретная фраза", client=client)
+    assert len(client.calls) == 2
+    assert "проверку безопасности" in client.calls[1][-1]["content"]
+    assert card.recommendations == ["Первой линии: проверить VPN-сервер", NEUTRAL_STEP]
+    assert card.security_flags == ["dangerous_action:recommendations"]
+    assert "dangerous_action" in caplog.text and "секретная фраза" not in caplog.text
+
+
+def test_retry_fixes_violation():
+    import json
+
+    from helpdesk.analyzer import analyze_ticket
+    from tests.test_analyzer import FakeClient
+
+    bad = dict(GOOD, summary="Подробнее на www.example.com")
+    client = FakeClient(json.dumps(bad, ensure_ascii=False), json.dumps(GOOD, ensure_ascii=False))
+    card = analyze_ticket("Не работает VPN", client=client)
+    assert card.summary == GOOD["summary"]
+    assert card.security_flags == ["link:summary"]  # срабатывание первой попытки сохраняется
+
+
+def test_schema_has_length_limits_and_all_fields_required():
+    from helpdesk.schemas import analysis_json_schema
+
+    schema = analysis_json_schema()
+    assert schema["properties"]["summary"]["maxLength"] == 300
+    assert schema["properties"]["recommendations"]["items"]["maxLength"] == 400
+    assert set(schema["required"]) == set(schema["properties"])

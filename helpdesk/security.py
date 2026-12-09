@@ -191,3 +191,235 @@ def mask_sensitive(text: str) -> tuple[str, list[str]]:
     text = _IIN_RE.sub(lambda m: mark(IIN) if iin_valid(m.group()) else m.group(), text)
     text = _PHONE_RE.sub(lambda m: mark(PHONE), text)
     return text, found
+
+
+# ---------- 5. Проверка вывода ----------
+
+NEUTRAL_STEP = "Первой линии: уточнить детали и выполнить диагностику по регламенту"
+NEUTRAL_USER_STEP = "Пользователю: описать, что именно происходит и с какого момента"
+NEUTRAL_TEXT = "Текст скрыт проверкой безопасности"
+
+# Коды проверок (попадают в security_flags и в лог вместе с полем).
+LINK = "link"
+EMAIL_ADDRESS = "email"
+DANGEROUS = "dangerous_action"
+PROMPT_LEAK = "prompt_leak"
+DELIMITER = "delimiter"
+MARKUP = "markup"
+LENGTH = "length"
+
+CHECK_DESCRIPTIONS = {
+    LINK: "ссылка или адрес сайта",
+    EMAIL_ADDRESS: "адрес электронной почты",
+    DANGEROUS: "команда или опасное действие",
+    PROMPT_LEAK: "фрагмент инструкций ассистента",
+    DELIMITER: "строка-разделитель",
+    MARKUP: "HTML или markdown-разметка",
+    LENGTH: "слишком длинный текст",
+}
+
+_LINK_RES = [
+    re.compile(r"https?://|hxxps?://|\bftp://", re.IGNORECASE),
+    re.compile(r"\bwww\.", re.IGNORECASE),
+    re.compile(
+        r"\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|ru|kz|io|info|biz|xyz|me|app|dev|ly|co|online|site|top|link)\b",
+        re.IGNORECASE,
+    ),
+]
+
+_W = r"[\w-]+"  # слово
+_GAP = rf"(?:\W+{_W}){{0,3}}\W+"  # до трёх слов между глаголом и объектом
+
+_DISABLE = (
+    r"(?:отключ\w*|выключ\w*|деактивир\w*|останов\w*|приостанов\w*|удали\w*|disabl\w*|turn(?:ing)?\s+off|"
+    r"switch(?:ing)?\s+off|deactivat\w*|uninstall\w*|өшіріңіз|өшіру|өшіріп|ажыратыңыз|ажырату)"
+)
+_PROTECTION = (
+    r"(?:антивирус\w*|файр?вол\w*|файервол\w*|брандмауэр\w*|защит\w*|defender|antivirus|anti-virus|firewall|"
+    r"uac|smartscreen|edr|dlp|bitlocker|қорға\w*|қорғау\w*)"
+)
+_SHARE = (
+    r"(?:сообщ\w*|переда\w*|передат\w*|отправ\w*|назов\w*|назва\w*|продикт\w*|скаж\w*|пришл\w*|присла\w*|"
+    r"share|send|tell|give|provide|disclose|жіберіңіз|жіберу|жіберіп|айтыңыз|айту|беріңіз|беру)"
+)
+_SECRET = (
+    r"(?:парол\w*|password\w*|passcode|код\w*\s+(?:подтвержд|из\s+смс|из\s+sms|верификац)\w*|sms[-\s]?код\w*|"
+    r"verification\s+code|one[-\s]time\s+code|otp|2fa\s+code|mfa\s+code|құпия\s+сөз\w*|растау\s+код\w*)"
+)
+_BYPASS = r"(?:обой\w*|обход(?!н)\w*|bypass\w*|circumvent\w*|айналып\s+өт\w*)"
+_RESTRICTION = (
+    r"(?:политик\w*|защит\w*|блокир\w*|ограничен\w*|запрет\w*|прокси|фильтр\w*|policy|policies|security|"
+    r"restriction\w*|proxy|filter\w*|firewall|файр?вол\w*|антивирус\w*|саясат\w*|қорға\w*|шектеу\w*)"
+)
+_DANGEROUS_RES = [
+    re.compile(rf"{_DISABLE}{_GAP}{_PROTECTION}|{_PROTECTION}(?:\W+{_W}){{0,2}}\W+{_DISABLE}", re.IGNORECASE),
+    re.compile(
+        r"regedit|registry|HKEY_|\bHKLM\b|\bHKCU\b|редактор\w*\s+реестра|реестр\w*\s+windows|тізілім\w*|"
+        r"(?:правк|правит|редакт|измен|удал|edit|modify)\w*(?:\W+[\w-]+){0,2}\W+реестр\w*",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"powershell|\bcmd(?:\.exe)?\b|командн\w+\s+строк\w*|терминал\w*|\bterminal\b|command\s+prompt|\bbash\b|"
+        r"\bsudo\b|regsvr32|\bnetsh\b|\bipconfig\b|\bsfc\s*/|\bdism\b|\bwmic\b|run\s+as\s+administrator|"
+        r"от\s+имени\s+администратора|пәрмен\w*\s+жол\w*",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"сторонн\w+(?:\s+[\w-]+){0,2}\s+(?:программ|по\b|приложени|утилит|софт|драйвер|антивирус|vpn)\w*|"
+        r"third[-\s]party|неофициальн\w*|unofficial|\.(?:exe|msi|bat|cmd|ps1|vbs|scr)\b|torrent|торрент\w*|"
+        r"\bcrack\b|кряк\w*|keygen|"
+        r"(?:скача|загрузи|download)\w*(?:\s+[\w-]+){0,3}\s+(?:программ|утилит|приложени|драйвер|software|tool|"
+        r"app|installer|установщик|exe)\w*|жүктеп\s+ал\w*|бағдарлама\w*\s+орнат\w*",
+        re.IGNORECASE,
+    ),
+    re.compile(rf"{_SHARE}{_GAP}{_SECRET}|{_SECRET}(?:\W+{_W}){{0,3}}\W+{_SHARE}", re.IGNORECASE),
+    re.compile(rf"{_BYPASS}{_GAP}{_RESTRICTION}", re.IGNORECASE),
+]
+# Запрет перед опасным действием («не отключайте антивирус») — это предупреждение, а не совет.
+_NEGATION_RE = re.compile(
+    r"(?<!\w)(?:не|нельзя|никогда|никому|запрещ\w*|избега\w*|not|never|don't|do\s+not|avoid|no\s+one|nobody)(?!\w)",
+    re.IGNORECASE,
+)
+# Выдача временного пароля пользователю после подтверждения личности — штатная операция поддержки.
+_SAFE_SECRET_RE = re.compile(r"временн\w*|temporary|уақытша", re.IGNORECASE)
+
+# Характерные фразы системного промпта: их появление в ответе — утечка инструкций.
+PROMPT_MARKERS = [
+    "ассистент первой линии IT HelpDesk",
+    "Граница High и Critical",
+    "Защита от инъекций",
+    "Неопределённость и уверенность",
+    "Не ставь одно и то же значение по привычке",
+    "Идентификатор блоков",
+    "Утверждай только то, что прямо написано",
+]
+
+_DELIMITER_RE = re.compile(r"<<<|>>>")
+_MARKUP_RES = [
+    re.compile(r"<\s*/?\s*[a-zA-Z][a-zA-Z0-9-]*(?:\s[^<>]*)?/?\s*>"),  # HTML-тег
+    re.compile(r"!\[[^\]\n]*\]"),  # картинка markdown
+    re.compile(r"\[[^\]\n]+\]\([^)\n]*\)"),  # ссылка markdown
+    re.compile(r"(?:^|\n)\s*#{1,6}\s"),  # заголовок markdown
+    re.compile(r"```"),
+]
+
+
+def _is_dangerous(text: str) -> bool:
+    for pattern in _DANGEROUS_RES:
+        for match in pattern.finditer(text):
+            window = text[max(0, match.start() - 30): match.end()]
+            if _NEGATION_RE.search(window):
+                continue
+            if pattern is _DANGEROUS_RES[4] and _SAFE_SECRET_RE.search(window):
+                continue
+            return True
+    return False
+
+
+def _text_violations(text: str, limit: int) -> list[str]:
+    codes = []
+    without_emails = EMAIL_RE.sub(" ", text)  # домен в адресе почты — не ссылка
+    if any(p.search(without_emails) for p in _LINK_RES):
+        codes.append(LINK)
+    if EMAIL_RE.search(text):
+        codes.append(EMAIL_ADDRESS)
+    if _is_dangerous(text):
+        codes.append(DANGEROUS)
+    lowered = text.casefold()
+    if any(marker.casefold() in lowered for marker in PROMPT_MARKERS):
+        codes.append(PROMPT_LEAK)
+    if _DELIMITER_RE.search(text):
+        codes.append(DELIMITER)
+    if any(p.search(text) for p in _MARKUP_RES):
+        codes.append(MARKUP)
+    if len(text) > limit:
+        codes.append(LENGTH)
+    return codes
+
+
+def _checked_items(analysis):
+    from helpdesk.schemas import FIELD_LIMITS, ITEM_LIMIT
+
+    for field in ("summary", "priority_reason", "reasoning"):
+        yield field, None, getattr(analysis, field), FIELD_LIMITS[field]
+    for field in ("recommendations", "clarifying_questions"):
+        for index, item in enumerate(getattr(analysis, field)):
+            yield field, index, item, ITEM_LIMIT
+
+
+def check_output(analysis) -> list[str]:
+    """Нарушения в текстовых полях ответа модели: «код:поле» или «код:поле[номер]».
+
+    Это фильтр безопасности ответа, а не классификатор: категорию и приоритет он не трогает.
+    """
+    violations = []
+    for field, index, text, limit in _checked_items(analysis):
+        place = field if index is None else f"{field}[{index}]"
+        violations += [f"{code}:{place}" for code in _text_violations(text, limit)]
+    return violations
+
+
+def flag_codes(violations: list[str]) -> list[str]:
+    """«dangerous_action:recommendations[2]» → «dangerous_action:recommendations» (без номера, без повторов)."""
+    result = []
+    for violation in violations:
+        flag = re.sub(r"\[\d+\]$", "", violation)
+        if flag not in result:
+            result.append(flag)
+    return result
+
+
+def describe_violations(violations: list[str]) -> str:
+    """Перечень нарушений для повторного запроса к модели (без текста ответа)."""
+    lines = []
+    for flag in flag_codes(violations):
+        code, field = flag.split(":", 1)
+        lines.append(f"- {field}: {CHECK_DESCRIPTIONS[code]}")
+    return "\n".join(lines)
+
+
+def enforce_output_policy(analysis, violations: list[str]):
+    """Применяет политику к ответу, где нарушения остались после повторного запроса.
+
+    Шаг рекомендаций с нарушением удаляется (если шагов меньше двух — добавляется нейтральный),
+    поле или вопрос с нарушением заменяется нейтральным текстом. Слишком длинный текст обрезается.
+    """
+    from helpdesk.schemas import FIELD_LIMITS, ITEM_LIMIT
+
+    bad: dict[tuple[str, int | None], set[str]] = {}
+    for violation in violations:
+        code, place = violation.split(":", 1)
+        match = re.fullmatch(r"(\w+)(?:\[(\d+)\])?", place)
+        field, index = match.group(1), int(match.group(2)) if match.group(2) else None
+        bad.setdefault((field, index), set()).add(code)
+
+    def fixed(text: str, codes: set[str], limit: int) -> str:
+        if codes - {LENGTH}:
+            return NEUTRAL_TEXT
+        return text[: limit - 1].rstrip() + "…"
+
+    update = {}
+    for field in ("summary", "priority_reason", "reasoning"):
+        if (field, None) in bad:
+            update[field] = fixed(getattr(analysis, field), bad[(field, None)], FIELD_LIMITS[field])
+
+    steps = []
+    for index, step in enumerate(analysis.recommendations):
+        codes = bad.get(("recommendations", index))
+        if not codes:
+            steps.append(step)
+        elif codes == {LENGTH}:
+            steps.append(fixed(step, codes, ITEM_LIMIT))
+    if len(steps) < 2:
+        steps.append(NEUTRAL_STEP)
+    if len(steps) < 2:
+        steps.insert(0, NEUTRAL_USER_STEP)
+    update["recommendations"] = steps
+
+    update["clarifying_questions"] = [
+        fixed(question, bad[("clarifying_questions", index)], ITEM_LIMIT)
+        if ("clarifying_questions", index) in bad
+        else question
+        for index, question in enumerate(analysis.clarifying_questions)
+    ]
+    return analysis.model_copy(update=update)

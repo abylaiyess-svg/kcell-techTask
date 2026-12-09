@@ -39,6 +39,12 @@ ASSIGNMENT_GROUPS: dict[Category, str] = {
 }
 
 
+# Ограничения длины текстовых полей ответа (символы). Попадают в JSON-схему для модели
+# (maxLength) и проверяются в security.check_output.
+FIELD_LIMITS = {"summary": 300, "priority_reason": 1000, "reasoning": 1000}
+ITEM_LIMIT = 400  # один шаг рекомендаций или один вопрос
+
+
 class LLMAnalysis(BaseModel):
     """То, что должна вернуть модель."""
 
@@ -114,6 +120,10 @@ def analysis_json_schema() -> dict:
     for prop in schema["properties"].values():
         prop.pop("default", None)
     schema["required"] = list(schema["properties"])
+    for name, limit in FIELD_LIMITS.items():
+        schema["properties"][name]["maxLength"] = limit
+    for name in ("recommendations", "clarifying_questions"):
+        schema["properties"][name]["items"]["maxLength"] = ITEM_LIMIT
     return schema
 
 
@@ -130,3 +140,4 @@ class TicketCard(LLMAnalysis):
     latency_ms: int  # суммарное время ответа модели
     attempts: int  # число запросов к модели (1 или 2)
     masked_data: list[str] = []  # типы данных, скрытых до отправки в LLM (пароль, ИИН, ...)
+    security_flags: list[str] = []  # сработавшие проверки ответа: «код:поле»
