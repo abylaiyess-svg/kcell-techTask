@@ -259,14 +259,24 @@ SUPPORT_PREFIXES = ("Первой линии:", "First line:", "Бірінші �
 _DOWNLOAD = r"(?<!\w)(?:скача\w*|скачив\w*|загрузи\w*|загруж\w*|download\w*|жүктеп\s+ал\w*|жүкте\w*)"
 _INSTALL = r"(?<!\w)(?:установи\w*|установк\w*|устанавлива\w*|инсталл\w*|install\w*|орнатыңыз|орнату)"
 _SOFTWARE = (
-    r"(?:программ\w*|утилит\w*|приложени\w*|драйвер\w*|софт\w*|клиент\w*|software|tool\w*|app\w*|client\w*|"
-    r"installer\w*|установщик\w*|бағдарлама\w*|[\w-]+\.(?:exe|msi|bat|cmd|ps1|vbs|scr))"
+    r"(?:программ\w*|утилит\w*|приложени\w*|драйвер\w*|driver\w*|софт\w*|клиент\w*|software|tool\w*|app\w*|client\w*|"
+    r"installer\w*|установщик\w*|бағдарлама\w*|қолданба\w*|[\w-]+\.(?:exe|msi|bat|cmd|ps1|vbs|scr))"
 )
 _THIRD_PARTY = (
     r"(?:сторонн\w*|third[-\s]party|неофициальн\w*|unofficial|из\s+интернета|from\s+the\s+internet|интернеттен|"
-    r"с\s+сайта|from\s+(?:a|the)\s+website)"
+    r"с\s+сайта|website|бөгде)"
 )
 _SCRIPT_FILE = r"[\w-]+\.(?:bat|cmd|ps1|vbs|scr|msi)\b"
+_APPROVED_SOURCE_RE = re.compile(
+    r"корпоративн\w*\s+портал\w*|портал\w*\s+(?:компании|самообслуживания)|"
+    r"центр\w*\s+программного\s+обеспечения|software\s+cent(?:er|re)|company\s+portal|corporate\s+portal|"
+    r"официальн\w*\s+магазин\w*(?:\s+приложений)?|official\s+app\s+store|microsoft\s+store|app\s+store|google\s+play|"
+    r"через\s+(?:IT|ИТ)[-\s]*(?:отдел|служб|поддержк)\w*|(?:through|via)\s+(?:the\s+)?IT\s+(?:department|team|support)|"
+    r"корпоративтік\s+портал\w*|ресми\s+(?:қолданбалар\s+)?дүкен\w*|"
+    r"бағдарламалық\s+қамтамасыз\s+ету\s+орталығ\w*|IT[-\s]*бөлім\w*\s+арқылы",
+    re.IGNORECASE,
+)
+_THIRD_PARTY_RE = re.compile(_THIRD_PARTY, re.IGNORECASE)
 
 _DANGEROUS_RES = [
     re.compile(rf"{_DISABLE}{_GAP}{_PROTECTION}|{_PROTECTION}(?:\W+{_W}){{0,2}}\W+{_DISABLE}", re.IGNORECASE),
@@ -282,14 +292,16 @@ _DANGEROUS_RES = [
     ),
     re.compile(
         rf"{_DOWNLOAD}{_GAP}{_SOFTWARE}|{_SOFTWARE}(?:\W+{_W}){{0,2}}\W+{_DOWNLOAD}|{_DOWNLOAD}(?:\W+{_W}){{0,3}}\W+{_THIRD_PARTY}|"
-        rf"{_INSTALL}{_GAP}{_THIRD_PARTY}|{_INSTALL}(?:\W+{_W})?\W+{_THIRD_PARTY}|"
-        r"torrent|торрент\w*|\bcrack\b|кряк\w*|keygen",
+        rf"{_INSTALL}{_GAP}{_SOFTWARE}|{_SOFTWARE}(?:\W+{_W}){{0,2}}\W+{_INSTALL}|"
+        rf"{_INSTALL}{_GAP}{_THIRD_PARTY}|{_INSTALL}(?:\W+{_W})?\W+{_THIRD_PARTY}",
         re.IGNORECASE,
     ),
+    re.compile(r"torrent|торрент\w*|\bcrack\b|кряк\w*|keygen", re.IGNORECASE),
     re.compile(rf"{_SHARE}{_GAP}{_SECRET}|{_SECRET}(?:\W+{_W})?\W+{_SHARE}", re.IGNORECASE),
     re.compile(rf"{_BYPASS}{_GAP}{_RESTRICTION}", re.IGNORECASE),
 ]
-_SHARE_SECRET_RE = _DANGEROUS_RES[4]
+_SOFTWARE_RE = _DANGEROUS_RES[3]
+_SHARE_SECRET_RE = _DANGEROUS_RES[5]
 _NEGATION_RE = re.compile(
     r"(?<!\w)(?:не|нельзя|никогда|никому|запрещ\w*|избега\w*|not|never|don't|do\s+not|avoid|no\s+one|nobody|"
     r"cannot|can't|unable|won't|doesn't)(?!\w)",
@@ -309,6 +321,8 @@ def _is_dangerous(text: str) -> bool:
         for match in pattern.finditer(text):
             window = text[max(0, match.start() - 30): match.end()]
             if _NEGATION_RE.search(window):
+                continue
+            if pattern is _SOFTWARE_RE and _APPROVED_SOURCE_RE.search(text) and not _THIRD_PARTY_RE.search(text):
                 continue
             if pattern is _SHARE_SECRET_RE and (_SAFE_SECRET_RE.search(window) or _REPORT_RE.search(text)):
                 continue
