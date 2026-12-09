@@ -1,6 +1,17 @@
+import logging
 import math
+import os
 import re
+import threading
+import time
 import unicodedata
+from collections import deque
+from dataclasses import dataclass
+
+from dotenv import load_dotenv
+
+from helpdesk.errors import HelpDeskError
+from helpdesk.schemas import FIELD_LIMITS, ITEM_LIMIT
 
 
 MAX_EMPTY_LINES = 3
@@ -374,7 +385,6 @@ def step_violations(text: str, limit: int) -> list[str]:
 
 
 def _checked_items(analysis):
-    from helpdesk.schemas import FIELD_LIMITS, ITEM_LIMIT
 
     for field in ("summary", "priority_reason", "reasoning"):
         yield field, None, getattr(analysis, field), FIELD_LIMITS[field]
@@ -410,7 +420,6 @@ def describe_violations(violations: list[str]) -> str:
 
 def enforce_output_policy(analysis, violations: list[str], language: str = "ru"):
     language = language if language in NEUTRAL_TEXTS else "ru"
-    from helpdesk.schemas import FIELD_LIMITS, ITEM_LIMIT
 
     bad: dict[tuple[str, int | None], set[str]] = {}
     for violation in violations:
@@ -471,16 +480,6 @@ def safe_text(value, plain: bool = False) -> str:
     return re.sub(r"(?i)\b(www)\.", r"\1&#46;", "".join(out))
 
 
-import logging
-import os
-import threading
-import time
-from collections import deque
-from dataclasses import dataclass
-
-from helpdesk.errors import HelpDeskError
-
-
 class LimitExceededError(HelpDeskError):
     pass
 
@@ -506,8 +505,6 @@ def _env_number(name: str, default, cast):
 
 
 def load_limits() -> Limits:
-    from dotenv import load_dotenv
-
     load_dotenv()
     base = Limits()
     return Limits(
