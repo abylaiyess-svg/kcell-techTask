@@ -70,3 +70,20 @@ def test_prices_cost_without_cached_price_uses_input_price():
 
     assert Prices(0.4, 1.6).cost(1000, 0, cached_tokens=600) == Prices(0.4, 1.6).cost(1000, 0)
     assert Prices(0.4, 1.6, 0.1).cost(1000, 0, cached_tokens=600) < Prices(0.4, 1.6).cost(1000, 0)
+
+
+def test_by_language_counts_category_and_language_flags():
+    cases = [
+        {"id": 1, "category": "Network / VPN", "priorities": ["Medium"], "language": "kk"},
+        {"id": 2, "category": "Other / другое", "priorities": ["Low"], "language": "ru"},
+    ]
+    records = [
+        {"id": 1, "answers": [
+            {"category": "Network / VPN", "priority": "Medium", "quality_flags": []},
+            {"category": "Workstation / рабочее место", "priority": "Medium", "quality_flags": ["language_mismatch"]},
+        ]},
+        {"id": 2, "answers": [{"category": "ошибка", "priority": "ошибка", "error": "LLMConnectionError"}]},
+    ]
+    rows = run_eval.by_language(cases, records)
+    assert rows["kk"] == {"cases": 1, "answers": 2, "category_ok": 1, "language_ok": 1}
+    assert rows["ru"] == {"cases": 1, "answers": 1, "category_ok": 0, "language_ok": 0}

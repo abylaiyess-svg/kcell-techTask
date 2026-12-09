@@ -13,6 +13,7 @@ from helpdesk.security import safe_text
 PRIORITY_COLORS = {"Critical": "#C62828", "High": "#E07A00", "Medium": "#B8860B", "Low": "#2E7D32"}
 PRIORITY_NAMES = {"Critical": "Критический", "High": "Высокий", "Medium": "Средний", "Low": "Низкий"}
 MODE_LABELS = {"json_schema": "строгая JSON-схема", "json_object": "JSON-режим"}
+QUALITY_LABELS = {"language_mismatch": "часть полей не на языке обращения"}
 HISTORY_LIMIT = 20
 ASSISTANT_AVATAR = ":material/support_agent:"
 INJECTION_NOTE = "Инструкции из текста обращения проигнорированы: оценена только описанная проблема"
@@ -339,6 +340,8 @@ def render_tech_details(card: TicketCard) -> None:
         details.insert(5, ("Стоимость обращения", cost))
     if card.security_flags:
         details.append(("Сработавшие проверки ответа", ", ".join(card.security_flags)))
+    if card.quality_flags:
+        details.append(("Замечания к качеству ответа", ", ".join(QUALITY_LABELS.get(f, f) for f in card.quality_flags)))
     details = [(name, safe_text(value, plain=True)) for name, value in details]
     st.table(pd.DataFrame(details, columns=["Параметр", "Значение"]), hide_index=True, hide_header=True)
 

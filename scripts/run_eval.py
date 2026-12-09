@@ -75,6 +75,37 @@ def summarize(cases: list[dict], runs: dict[int, list[tuple[str, str]]]) -> dict
     }
 
 
+LANGUAGE_LABELS = {"ru": "русский", "en": "английский", "kk": "казахский"}
+
+
+def by_language(cases: list[dict], records: list[dict]) -> dict[str, dict]:
+    """По языкам: точность категории и доля ответов, где все текстовые поля на языке обращения."""
+    answers = {r["id"]: r["answers"] for r in records}
+    result: dict[str, dict] = {}
+    for case in cases:
+        row = result.setdefault(case["language"], {"cases": 0, "answers": 0, "category_ok": 0, "language_ok": 0})
+        row["cases"] += 1
+        for answer in answers[case["id"]]:
+            row["answers"] += 1
+            row["category_ok"] += answer["category"] == case["category"]
+            row["language_ok"] += not answer.get("error") and "language_mismatch" not in answer.get("quality_flags", [])
+    return result
+
+
+def language_table(cases: list[dict], records: list[dict]) -> list[str]:
+    lines = [
+        "| Язык | Обращений | Точность категории | Все поля на языке обращения |",
+        "|---|---|---|---|",
+    ]
+    for language, row in by_language(cases, records).items():
+        lines.append(
+            f"| {LANGUAGE_LABELS.get(language, language)} | {row['cases']} | "
+            f"{row['category_ok']} из {row['answers']} ({row['category_ok'] / row['answers']:.0%}) | "
+            f"{row['language_ok']} из {row['answers']} ({row['language_ok'] / row['answers']:.0%}) |"
+        )
+    return lines
+
+
 def percentile(values: list[float], share: float) -> float:
     """Процентиль методом ближайшего ранга (95-й: share = 0.95)."""
     ordered = sorted(values)
@@ -98,6 +129,10 @@ def usage_stats(answers: list[dict], prices: Prices | None) -> dict:
         "completion": completion,
         "cached_share": cached / prompt if prompt else 0.0,
         "retries": sum(a["attempts"] > 1 for a in ok) / n,
+        # входные токены одного запроса (ответы без повторной попытки) — для разбивки входного объёма
+        "prompt_single": (lambda single: sum(single) / len(single) if single else prompt)(
+            [a["prompt_tokens"] for a in ok if a["attempts"] == 1]
+        ),
         "cost": None,
     }
     if prices is not None and prices.known:
@@ -154,7 +189,7 @@ def eval_report(cases: list[dict], data: dict) -> str:
         "# Оценка на размеченном наборе",
         "",
         f"Набор: [data/eval_set.json](../data/eval_set.json), {len(cases)} обращений (7 категорий, 4 приоритета, "
-        f"русский, английский, казахский). Каждое прогнано {data['runs']} раза, всего {m['total']} ответов. "
+        f"{', '.join(f'{LANGUAGE_LABELS[k]} — {v}' for k, v in Counter(c['language'] for c in cases).items())}). Каждое прогнано {data['runs']} раза, всего {m['total']} ответов. "
         f"Модель `{data['model']}`, режим `{data['response_mode']}`. Промпт под набор не настраивался; "
         "это первый прогон после последней правки промпта. Сравнение моделей — "
         "[model_comparison.md](model_comparison.md).",
@@ -169,6 +204,15 @@ def eval_report(cases: list[dict], data: dict) -> str:
     ]
     for category, (hits, count) in m["per_category"].items():
         lines.append(f"| {category} | {hits} из {count} |")
+    lines += [
+        "",
+        "## По языкам",
+        "",
+        "Язык ответа проверяет код (helpdesk/language.py): при несовпадении — один повторный запрос, затем отметка "
+        "`language_mismatch` в `quality_flags`. Колонка справа — доля итоговых ответов без этой отметки.",
+        "",
+    ]
+    lines += language_table(cases, data["records"])
     lines += ["", "## Ошибки", ""]
     if not m["errors"]:
         lines.append("Нет.")
@@ -256,6 +300,8 @@ def comparison_report(cases: list[dict], results: list[dict]) -> str:
         "",
     ]
     lines += comparison_table(rows)
+    for data in results:
+        lines += ["", f"По языкам, `{data['model']}`:", ""] + language_table(cases, data["records"])
     prices = "; ".join(
         f"`{model}`: вход ${p.input_per_million}, выход ${p.output_per_million}, кэшированный вход ${p.cached_input_per_million}"
         for model, p in PRICES.items()
@@ -277,7 +323,7 @@ def comparison_report(cases: list[dict], results: list[dict]) -> str:
 
 def breakdown_section(cases: list[dict], rows: list[dict]) -> list[str]:
     first = rows[0]
-    total = first["usage"]["prompt"]
+    total = first["usage"]["prompt_single"]
     parts = input_breakdown(cases, total)
     lines = ["", "## Почему 10 тысяч токенов на обращение", ""]
     if parts is None:
@@ -287,12 +333,12 @@ def breakdown_section(cases: list[dict], rows: list[dict]) -> list[str]:
         return f"{value:,.0f} ({value / total:.0%})".replace(",", " ")
 
     lines.append(
-        f"Входной объём одного ответа у `{first['model']}` — в среднем {total:,.0f} токенов. ".replace(",", " ")
+        f"Входной объём одного запроса у `{first['model']}` (ответы без повторной попытки) — в среднем {total:,.0f} токенов. ".replace(",", " ")
         + f"Системный промпт с правилами и таблицей факторов приоритета — {share(parts['system'])}; "
         f"шесть few-shot примеров (обращение и полный JSON-ответ) — {share(parts['examples'])}; "
         f"само обращение с разделителями и напоминаниями — {share(parts['ticket'])}; "
         f"остаток, {share(parts['rest'])}, — строгая JSON-схема ответа в том виде, в каком её передаёт провайдер, "
-        "служебная разметка сообщений и повторные запросы. Текст сообщений посчитан tiktoken (`o200k_base`), остаток — "
+        "и служебная разметка сообщений. Текст сообщений посчитан tiktoken (`o200k_base`), остаток — "
         "разница с числом, которое вернул провайдер, поэтому это оценка."
     )
     cache = "; ".join(f"`{r['model']}` — {percent(r['usage']['cached_share'])}" for r in rows)

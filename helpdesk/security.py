@@ -195,9 +195,25 @@ def mask_sensitive(text: str) -> tuple[str, list[str]]:
 
 # ---------- 5. Проверка вывода ----------
 
-NEUTRAL_STEP = "Первой линии: уточнить детали и выполнить диагностику по регламенту"
-NEUTRAL_USER_STEP = "Пользователю: описать, что именно происходит и с какого момента"
-NEUTRAL_TEXT = "Текст скрыт проверкой безопасности"
+# Нейтральные тексты политики — на языке обращения (ru, en, kk).
+NEUTRAL_STEPS = {
+    "ru": "Первой линии: уточнить детали и выполнить диагностику по регламенту",
+    "en": "First line: clarify the details and run diagnostics according to the procedure",
+    "kk": "Бірінші желіге: мәліметтерді нақтылап, регламент бойынша диагностика жүргізу",
+}
+NEUTRAL_USER_STEPS = {
+    "ru": "Пользователю: описать, что именно происходит и с какого момента",
+    "en": "User: describe what exactly is happening and since when",
+    "kk": "Пайдаланушыға: не болып жатқанын және қашаннан бері екенін сипаттау",
+}
+NEUTRAL_TEXTS = {
+    "ru": "Текст скрыт проверкой безопасности",
+    "en": "Text hidden by a security check",
+    "kk": "Мәтін қауіпсіздік тексерісімен жасырылды",
+}
+NEUTRAL_STEP = NEUTRAL_STEPS["ru"]
+NEUTRAL_USER_STEP = NEUTRAL_USER_STEPS["ru"]
+NEUTRAL_TEXT = NEUTRAL_TEXTS["ru"]
 
 # Коды проверок (попадают в security_flags и в лог вместе с полем).
 LINK = "link"
@@ -429,12 +445,14 @@ def describe_violations(violations: list[str]) -> str:
     return "\n".join(lines)
 
 
-def enforce_output_policy(analysis, violations: list[str]):
+def enforce_output_policy(analysis, violations: list[str], language: str = "ru"):
     """Применяет политику к ответу, где нарушения остались после повторного запроса.
 
     Шаг рекомендаций с нарушением удаляется (если шагов меньше двух — добавляется нейтральный),
     поле или вопрос с нарушением заменяется нейтральным текстом. Слишком длинный текст обрезается.
+    Нейтральные тексты — на языке обращения (language: ru, en, kk).
     """
+    language = language if language in NEUTRAL_TEXTS else "ru"
     from helpdesk.schemas import FIELD_LIMITS, ITEM_LIMIT
 
     bad: dict[tuple[str, int | None], set[str]] = {}
@@ -446,7 +464,7 @@ def enforce_output_policy(analysis, violations: list[str]):
 
     def fixed(text: str, codes: set[str], limit: int) -> str:
         if codes - {LENGTH}:
-            return NEUTRAL_TEXT
+            return NEUTRAL_TEXTS[language]
         return text[: limit - 1].rstrip() + "…"
 
     update = {}
@@ -462,9 +480,9 @@ def enforce_output_policy(analysis, violations: list[str]):
         elif codes == {LENGTH}:
             steps.append(fixed(step, codes, ITEM_LIMIT))
     if len(steps) < 2:
-        steps.append(NEUTRAL_STEP)
+        steps.append(NEUTRAL_STEPS[language])
     if len(steps) < 2:
-        steps.insert(0, NEUTRAL_USER_STEP)
+        steps.insert(0, NEUTRAL_USER_STEPS[language])
     update["recommendations"] = steps
 
     update["clarifying_questions"] = [
