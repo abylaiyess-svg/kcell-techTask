@@ -35,8 +35,17 @@ EN_ANSWER = {
         ("VPN не работает", RU),
         ("Ноутбугім қосылмайды, қуат шамы жанбайды.", KK),
         ("VPN қосылмайды", KK),
-        ("Мой пароль: [ПАРОЛЬ СКРЫТ], VPN not working at all", EN),
+        ("Мой пароль: [ПАРОЛЬ СКРЫТ], VPN not working at all", RU),
+        ("[ПАРОЛЬ СКРЫТ] VPN is not working at all since the morning", EN),
         ("12345", RU),
+        ("Outlook не открывается, error 0x800CCC0E connection to server failed", RU),
+        ("Принтер HP LaserJet Pro MFP M428fdw offline", RU),
+        ("Wi-Fi не работает на MacBook Pro", RU),
+        ("Teams не запускается", RU),
+        ("Excel crashed when opening the report", EN),
+        ("Outlook error 0x800CCC0E", EN),
+        ("Microsoft Teams бағдарламасы іске қосылмайды", KK),
+        (r"Файл C:\Users\Reports\q3.xlsx не открывается в Excel", RU),
     ],
 )
 def test_detect_language(text, language):
@@ -65,6 +74,15 @@ def test_russian_field_with_product_names_is_fine_but_english_phrase_is_not():
     assert text_matches("Microsoft 365 / Teams", RU)
     assert not text_matches("The user cannot connect to the VPN from home.", RU)
     assert not text_matches("Пайдаланушы VPN-ге қосыла алмайды.", RU)
+
+
+def test_russian_and_kazakh_fields_allow_products_commands_and_error_texts():
+    assert text_matches("Первой линии: выполнить ipconfig /flushdns и gpupdate /force на рабочей станции.", RU)
+    assert text_matches("Пользователю: сообщить, появляется ли ошибка «The connection to the server failed».", RU)
+    assert text_matches("Пользователю: проверить, видит ли HP LaserJet Pro MFP M428fdw сеть Wi-Fi.", RU)
+    assert text_matches("Пайдаланушыға: «Cannot connect to server» қатесі шыға ма, айту.", KK)
+    assert not text_matches("User: restart Outlook and check the connection settings.", RU)
+    assert not text_matches("User: restart Outlook and check the connection settings.", KK)
 
 
 def test_mismatches_name_fields_and_items():

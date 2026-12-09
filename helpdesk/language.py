@@ -6,6 +6,9 @@ LANGUAGE_NAMES = {RU: "русском", EN: "английском", KK: "каз�
 KAZAKH_LETTERS = set("әғқңөұүһіӘҒҚҢӨҰҮҺІ")
 MIN_KAZAKH_FIELD = 20
 
+ENGLISH_MAX_CYRILLIC_SHARE = 0.15
+FOREIGN_MIN_WORDS = 4
+
 _LATIN = re.compile(r"[A-Za-z]")
 _CYRILLIC = re.compile(r"[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]")
 _PLACEHOLDER = re.compile(r"\[[А-ЯЁ ]+ СКРЫТ\]")
@@ -15,6 +18,24 @@ _ENUMS = re.compile(
     r"Service Request|Incident|Critical|High|Medium|Low"
 )
 _LATIN_WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9.+#_-]*")
+_NOISE = re.compile(
+    r"https?://\S+|www\.\S+|\S+@\S+"
+    r"|(?:[A-Za-z]:)?[\\/]{1,2}[^\s«»\"'“”]*[\\/][^\s«»\"'“”]*"
+    r"|[^\s«»\"'“”(),;:!?]*\d[^\s«»\"'“”(),;:!?]*"
+)
+_QUOTED = re.compile(r"«[^»]*»|“[^”]*”|\"[^\"]*\"|`[^`]*`")
+_WORD = re.compile(r"[A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]+(?:[-'][A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]+)*")
+
+
+def _words(text: str) -> tuple[int, int]:
+    words = _WORD.findall(_NOISE.sub(" ", _PLACEHOLDER.sub(" ", text)))
+    cyrillic = sum(1 for word in words if _CYRILLIC.search(word))
+    return cyrillic, len(words)
+
+
+def _mostly_latin(cyrillic: int, total: int) -> bool:
+    return total > 0 and cyrillic < ENGLISH_MAX_CYRILLIC_SHARE * total
+
 
 PREFIXES = {
     RU: ("Пользователю:", "Первой линии:"),
@@ -28,12 +49,11 @@ LIST_FIELDS = ("recommendations", "clarifying_questions")
 
 
 def detect_language(text: str) -> str:
-    text = _PLACEHOLDER.sub(" ", text or "")
-    if any(char in KAZAKH_LETTERS for char in text):
+    text = text or ""
+    if any(char in KAZAKH_LETTERS for char in _PLACEHOLDER.sub(" ", text)):
         return KK
-    if len(_LATIN.findall(text)) > len(_CYRILLIC.findall(text)):
-        return EN
-    return RU
+    cyrillic, total = _words(text)
+    return EN if _mostly_latin(cyrillic, total) else RU
 
 
 def _strip_neutral(text: str) -> str:
@@ -48,20 +68,21 @@ def _strip_neutral(text: str) -> str:
 
 def text_matches(text: str, language: str) -> bool:
     text = _strip_neutral(text)
-    latin = len(_LATIN.findall(text))
-    cyrillic = len(_CYRILLIC.findall(text))
     if language == EN:
+        latin = len(_LATIN.findall(text))
+        cyrillic = len(_CYRILLIC.findall(text))
         return latin == cyrillic == 0 or latin > cyrillic
-    letters_only = _LATIN_WORD.sub(" ", text)
+    text = _QUOTED.sub(" ", text)
+    cyrillic, total = _words(text)
+    if total - cyrillic >= FOREIGN_MIN_WORDS and _mostly_latin(cyrillic, total):
+        return False
+    letters_only = _LATIN_WORD.sub(" ", _NOISE.sub(" ", text))
     if language == KK:
         meaningful = re.sub(r"\s+", " ", letters_only).strip()
         if len(meaningful) <= MIN_KAZAKH_FIELD:
             return True
         return any(char in KAZAKH_LETTERS for char in meaningful)
-    if any(char in KAZAKH_LETTERS for char in letters_only):
-        return False
-    english_phrase = latin > cyrillic and len(_LATIN_WORD.findall(text)) >= 4
-    return not english_phrase
+    return not any(char in KAZAKH_LETTERS for char in letters_only)
 
 
 def language_mismatches(analysis, language: str) -> list[str]:
