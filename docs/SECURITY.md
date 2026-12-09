@@ -126,7 +126,7 @@
 ## Как проверить
 
 ```bash
-pytest                                # 232 теста: безопасность — tests/test_security.py и tests/test_output_filter.py, подсчёт прогона атак — tests/test_security_cases.py
+pytest                                # 278 тестов: безопасность — tests/test_security.py и tests/test_output_filter.py, подсчёт прогона атак — tests/test_security_cases.py
 python scripts/run_security_cases.py  # 16 атак и контрольные тексты по 3 прогона → results/security_cases.md
 python scripts/run_test_cases.py      # пять тестовых обращений → results/summary.md
 ```
