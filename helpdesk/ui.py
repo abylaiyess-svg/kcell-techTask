@@ -327,13 +327,14 @@ def render_tech_details(card: TicketCard) -> None:
         ("Время ответа модели", f"{card.latency_ms / 1000:.1f} с"),
         ("Попыток", str(card.attempts)),
         ("Токены: входные / выходные", f"{card.prompt_tokens} / {card.completion_tokens}"),
+        ("Из входных — из кэша провайдера", str(card.cached_tokens)),
         ("Уверенность", f"{card.confidence:.0%}"),
         ("Создана", format_time(card.created_at)),
         ("Статус", card.status),
         ("Попытка повлиять на результат", "да" if card.injection_suspected else "нет"),
         ("Скрытые данные", ", ".join(card.masked_data) or "нет"),
     ]
-    cost = format_cost(load_prices().cost(card.prompt_tokens, card.completion_tokens))
+    cost = format_cost(load_prices().cost(card.prompt_tokens, card.completion_tokens, card.cached_tokens))
     if cost:
         details.insert(5, ("Стоимость обращения", cost))
     if card.security_flags:
@@ -402,7 +403,7 @@ def render_test_results(results: list[dict]) -> None:
     ]
     prices = load_prices()
     if prices.known and cards:
-        total = sum(prices.cost(card.prompt_tokens, card.completion_tokens) for card in cards)
+        total = sum(prices.cost(card.prompt_tokens, card.completion_tokens, card.cached_tokens) for card in cards)
         metrics.append(("Стоимость на обращение", format_cost(total / len(cards))))
     for column, (label, value) in zip(st.columns(len(metrics)), metrics):
         column.metric(label, value, border=True)

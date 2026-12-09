@@ -317,3 +317,15 @@ def test_factors_are_required_in_schema_and_shown_in_words():
     assert order.index("service_critical") < order.index("priority")
     card = LLMAnalysis.model_validate({**VALID_ANSWER, "scale": "department", "work_blocked": "fully"})
     assert ("Масштаб", "отдел") in factor_rows(card) and ("Работа остановлена", "полностью") in factor_rows(card)
+
+
+def test_cached_tokens_are_summed_into_card():
+    class CachedClient(FakeClient):
+        def complete(self, messages):
+            self.last_usage = (1000, 200)
+            self.last_cached = 0 if not self.calls else 768
+            return super().complete(messages)
+
+    client = CachedClient("не JSON", json.dumps(VALID_ANSWER, ensure_ascii=False))
+    card = analyze_ticket("Не работает VPN.", client=client)
+    assert card.attempts == 2 and card.prompt_tokens == 2000 and card.cached_tokens == 768

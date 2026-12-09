@@ -38,6 +38,7 @@ class AnalysisRun:
     security_flags: list[str] = field(default_factory=list)
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    cached_tokens: int = 0
 
 
 def prepare_text(text: str) -> tuple[str, str | None]:
@@ -103,13 +104,14 @@ def run_analysis(text: str, client: LLMClient, clarifications: str | None = None
     """
     messages = build_messages(text, clarifications)
     started = time.perf_counter()
-    tokens = [0, 0]
+    tokens = [0, 0, 0]
 
     def call(request_messages: list[dict]) -> str:
         answer = client.complete(request_messages)
         prompt, completion = getattr(client, "last_usage", (0, 0))
         tokens[0] += prompt
         tokens[1] += completion
+        tokens[2] += getattr(client, "last_cached", 0) or 0
         return answer
 
     raw = call(messages)
@@ -161,6 +163,7 @@ def run_analysis(text: str, client: LLMClient, clarifications: str | None = None
         security_flags=flags,
         prompt_tokens=tokens[0],
         completion_tokens=tokens[1],
+        cached_tokens=tokens[2],
     )
 
 
@@ -198,6 +201,7 @@ def build_card(
         security_flags=run.security_flags,
         prompt_tokens=run.prompt_tokens,
         completion_tokens=run.completion_tokens,
+        cached_tokens=run.cached_tokens,
     )
 
 

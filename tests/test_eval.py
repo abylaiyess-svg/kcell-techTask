@@ -39,3 +39,34 @@ def test_eval_set_covers_categories_priorities_languages():
     for case in cases:
         levels = sorted(order.index(p) for p in case["priorities"])
         assert len(levels) in (1, 2) and levels[-1] - levels[0] <= 1
+
+
+def test_percentile_nearest_rank():
+    assert run_eval.percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 0.95) == 10
+    assert run_eval.percentile(list(range(1, 101)), 0.95) == 95
+    assert run_eval.percentile([7], 0.95) == 7
+
+
+def test_usage_stats_cost_counts_cache_and_skips_failures():
+    from helpdesk.config import Prices
+
+    answers = [
+        {"latency_ms": 1000, "attempts": 1, "prompt_tokens": 10_000, "completion_tokens": 200, "cached_tokens": 8_000},
+        {"latency_ms": 3000, "attempts": 2, "prompt_tokens": 20_000, "completion_tokens": 400, "cached_tokens": 0},
+        {"category": "ошибка", "priority": "ошибка", "error": "LLMConnectionError"},
+    ]
+    stats = run_eval.usage_stats(answers, Prices(0.40, 1.60, 0.10))
+    assert stats["answers"] == 2 and stats["failed"] == 1
+    assert stats["latency_mean"] == 2.0 and stats["latency_p95"] == 3.0
+    assert stats["cached_share"] == 8_000 / 30_000
+    first = (2_000 * 0.40 + 8_000 * 0.10 + 200 * 1.60) / 1e6
+    second = (20_000 * 0.40 + 400 * 1.60) / 1e6
+    assert abs(stats["cost"] - (first + second) / 2) < 1e-12
+    assert stats["retries"] == 0.5
+
+
+def test_prices_cost_without_cached_price_uses_input_price():
+    from helpdesk.config import Prices
+
+    assert Prices(0.4, 1.6).cost(1000, 0, cached_tokens=600) == Prices(0.4, 1.6).cost(1000, 0)
+    assert Prices(0.4, 1.6, 0.1).cost(1000, 0, cached_tokens=600) < Prices(0.4, 1.6).cost(1000, 0)

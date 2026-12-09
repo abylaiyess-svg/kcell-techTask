@@ -76,6 +76,8 @@ class LLMClient:
         self.send_temperature = True
         # Токены последнего запроса: (входные, выходные). Суммирование по попыткам — в analyzer.py.
         self.last_usage = (0, 0)
+        # Из входных токенов последнего запроса — взятые из кэша провайдера (usage.prompt_tokens_details.cached_tokens).
+        self.last_cached = 0
 
     def complete(self, messages: list[dict]) -> str:
         """Возвращает текст ответа модели (ожидается JSON)."""
@@ -136,6 +138,7 @@ class LLMClient:
             response_format = {"type": "json_object"}
         options = {"temperature": 0} if self.send_temperature else {}
         self.last_usage = (0, 0)
+        self.last_cached = 0
         response = self.client.chat.completions.create(
             model=self.model,
             messages=messages,
@@ -147,4 +150,6 @@ class LLMClient:
         usage = getattr(response, "usage", None)
         if usage is not None:
             self.last_usage = (usage.prompt_tokens or 0, usage.completion_tokens or 0)
+            details = getattr(usage, "prompt_tokens_details", None)
+            self.last_cached = (getattr(details, "cached_tokens", None) or 0) if details is not None else 0
         return response.choices[0].message.content or ""

@@ -1,3 +1,4 @@
 -r requirements.txt
 pytest==9.2.0
 httpx==0.29.0  # TestClient для тестов API
+tiktoken==0.14.0  # разбивка входных токенов в scripts/run_eval.py

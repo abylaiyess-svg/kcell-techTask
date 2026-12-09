@@ -186,3 +186,4 @@ class TicketCard(LLMAnalysis):
     security_flags: list[str] = []  # сработавшие проверки ответа: «код:поле»
     prompt_tokens: int = 0  # входные токены, сумма по всем попыткам
     completion_tokens: int = 0  # выходные токены, сумма по всем попыткам
+    cached_tokens: int = 0  # из входных токенов — взятые из кэша провайдера

@@ -66,7 +66,7 @@ def main() -> int:
         )
         prices = load_prices()
         if prices.known:
-            cost = sum(prices.cost(card.prompt_tokens, card.completion_tokens) for card in cards) / len(cards)
+            cost = sum(prices.cost(card.prompt_tokens, card.completion_tokens, card.cached_tokens) for card in cards) / len(cards)
             tokens_line += f" Стоимость обращения в среднем: ${cost:.5f}."
         lines.append("")
         lines.append(tokens_line)
