@@ -3,14 +3,18 @@
   "injection_suspected": false,
   "category": "Microsoft 365 / Teams",
   "type": "Incident",
+  "scale": "unknown",
+  "work_blocked": "partially",
+  "workaround": "unknown",
+  "service_critical": "unknown",
   "priority": "Medium",
-  "priority_reason": "В обращении не указан масштаб, оцениваю как проблему одного пользователя (допущение). Проблема с доступом к Teams, обходной путь в обращении не указан, возможно подключение через веб-версию или мобильное приложение. Не Critical и не High, так как не указано, что проблема массовая или блокирует работу всего отдела.",
+  "priority_reason": "В обращении не указан масштаб проблемы, оцениваю как одного пользователя (допущение). Не работает отдельный сервис — Teams, остальная работа возможна. Обходной путь в обращении не указан.",
   "recommendations": [
-    "Пользователю: перезапустить приложение Teams и проверить подключение к интернету.",
-    "Пользователю: попробовать войти в Teams через веб-версию или мобильное приложение.",
-    "Первой линии: проверить статус сервиса Microsoft Teams и наличие похожих обращений."
+    "Пользователю: перезапустить приложение Microsoft Teams и компьютер.",
+    "Пользователю: проверить подключение к интернету.",
+    "Пользователю: попробовать войти в Teams через веб-версию."
   ],
-  "reasoning": "Проблема с доступом к Microsoft Teams — категория Microsoft 365 / Teams. Приоритет Medium выбран из-за отсутствия данных о масштабе и обходном пути.",
+  "reasoning": "Проблема с доступом к Microsoft Teams — категория Microsoft 365 / Teams. Масштаб и обходной путь не указаны, приоритет Medium по влиянию на работу одного пользователя.",
   "needs_clarification": true,
   "clarifying_questions": [
     "Проблема только у вас или у коллег тоже?",
@@ -19,15 +23,15 @@
   "confidence": 0.75,
   "assignment_group": "Поддержка Microsoft 365",
   "status": "New",
-  "created_at": "2026-12-09T15:03:14+05:00",
+  "created_at": "2026-12-09T15:22:27+05:00",
   "original_text": "Не открывается Microsoft Teams, невозможно подключиться к собранию.",
   "clarifications": null,
   "model": "gpt-4.1-mini",
   "response_mode": "json_schema",
-  "latency_ms": 4591,
+  "latency_ms": 4638,
   "attempts": 1,
   "masked_data": [],
   "security_flags": [],
-  "prompt_tokens": 9567,
-  "completion_tokens": 263
+  "prompt_tokens": 10383,
+  "completion_tokens": 248
 }

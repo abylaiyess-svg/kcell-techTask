@@ -22,6 +22,33 @@ class Priority(str, Enum):
     LOW = "Low"
 
 
+class Scale(str, Enum):
+    ONE_USER = "one_user"
+    GROUP = "group"
+    DEPARTMENT = "department"
+    COMPANY = "company"
+    UNKNOWN = "unknown"
+
+
+class WorkBlocked(str, Enum):
+    FULLY = "fully"
+    PARTIALLY = "partially"
+    NO = "no"
+    UNKNOWN = "unknown"
+
+
+class Workaround(str, Enum):
+    AVAILABLE = "available"
+    NONE = "none"
+    UNKNOWN = "unknown"
+
+
+class ServiceCritical(str, Enum):
+    YES = "yes"
+    NO = "no"
+    UNKNOWN = "unknown"
+
+
 class TicketType(str, Enum):
     INCIDENT = "Incident"
     SERVICE_REQUEST = "Service Request"
@@ -66,6 +93,13 @@ class LLMAnalysis(BaseModel):
     # У enum-полей нет description: в strict-режиме рядом с $ref нельзя другие ключи.
     category: Category
     type: TicketType
+    # Факторы приоритета стоят перед priority: модель сначала фиксирует их строго по тексту (unknown, если
+    # не сказано), а потом выводит приоритет по таблице из промпта. Код приоритет из факторов не вычисляет.
+    # Значения по умолчанию — только для старых сохранённых ответов; в схеме для модели все поля обязательны.
+    scale: Scale = Scale.UNKNOWN
+    work_blocked: WorkBlocked = WorkBlocked.UNKNOWN
+    workaround: Workaround = Workaround.UNKNOWN
+    service_critical: ServiceCritical = ServiceCritical.UNKNOWN
     priority: Priority
     priority_reason: str = Field(
         description=(
@@ -110,6 +144,15 @@ class LLMAnalysis(BaseModel):
             raise ValueError("needs_clarification = true требует хотя бы одного вопроса в clarifying_questions")
         if not self.needs_clarification and self.clarifying_questions:
             raise ValueError("needs_clarification = false требует пустого clarifying_questions")
+
+        # Очевидные противоречия факторов и приоритета. Это не вычисление приоритета: проверяются только
+        # сочетания, которые таблица приоритетов исключает при любых остальных факторах.
+        if self.priority == Priority.CRITICAL and self.scale == Scale.ONE_USER:
+            raise ValueError("priority = Critical противоречит scale = one_user: проблема одного пользователя не Critical")
+        if self.priority == Priority.CRITICAL and self.work_blocked == WorkBlocked.NO:
+            raise ValueError("priority = Critical противоречит work_blocked = no")
+        if self.priority == Priority.LOW and self.work_blocked == WorkBlocked.FULLY:
+            raise ValueError("priority = Low противоречит work_blocked = fully: работа полностью остановлена")
 
         return self
 

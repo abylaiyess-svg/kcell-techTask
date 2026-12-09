@@ -221,7 +221,28 @@ def render_card_message(card: TicketCard, key: str, awaiting_answer: bool) -> No
                 render_tech_details(card)
 
 
+FACTOR_LABELS = {
+    "scale": ("Масштаб", {"one_user": "один пользователь", "group": "несколько человек", "department": "отдел",
+                          "company": "компания", "unknown": "не указан"}),
+    "work_blocked": ("Работа остановлена", {"fully": "полностью", "partially": "частично", "no": "нет",
+                                            "unknown": "не указано"}),
+    "workaround": ("Обходной путь", {"available": "есть", "none": "нет", "unknown": "не указан"}),
+    "service_critical": ("Критичный сервис", {"yes": "да", "no": "нет", "unknown": "не указано"}),
+}
+
+
+def factor_rows(card: TicketCard) -> list[tuple[str, str]]:
+    """Факторы приоритета, как их заполнила модель, человеческими словами."""
+    rows = []
+    for field, (label, values) in FACTOR_LABELS.items():
+        value = getattr(card, field).value
+        rows.append((label, values.get(value, value)))
+    return rows
+
+
 def render_reasoning(card: TicketCard) -> None:
+    st.markdown("**Факторы приоритета**")
+    st.markdown(_html_list([f"{label}: {value}" for label, value in factor_rows(card)]), unsafe_allow_html=True)
     st.markdown("**Почему такой приоритет**")
     _safe_markdown(card.priority_reason)
     st.markdown("**Признаки в тексте**")

@@ -283,3 +283,37 @@ def test_prices_give_cost_only_when_both_set():
     assert Prices().cost(1000, 100) is None
     assert Prices(0.4, None).cost(1000, 100) is None
     assert Prices(0.4, 1.6).cost(1_000_000, 500_000) == pytest.approx(1.2)
+
+
+@pytest.mark.parametrize(
+    "factors, priority",
+    [
+        ({"scale": "one_user"}, "Critical"),
+        ({"work_blocked": "no"}, "Critical"),
+        ({"work_blocked": "fully"}, "Low"),
+    ],
+)
+def test_contradicting_factors_are_rejected(factors, priority):
+    with pytest.raises(ValidationError):
+        LLMAnalysis.model_validate({**VALID_ANSWER, **factors, "priority": priority})
+
+
+def test_contradicting_factors_trigger_retry():
+    bad = json.dumps({**VALID_ANSWER, "scale": "one_user", "priority": "Critical"}, ensure_ascii=False)
+    good = json.dumps({**VALID_ANSWER, "scale": "one_user", "work_blocked": "partially"}, ensure_ascii=False)
+    client = FakeClient(bad, good)
+    card = analyze_ticket("Не работает подключение к VPN.", client=client)
+    assert card.attempts == 2 and card.priority.value == "Medium" and card.scale.value == "one_user"
+    assert "one_user" in client.calls[1][-1]["content"]
+
+
+def test_factors_are_required_in_schema_and_shown_in_words():
+    from helpdesk.schemas import analysis_json_schema
+    from helpdesk.ui import factor_rows
+
+    schema = analysis_json_schema()
+    order = list(schema["properties"])
+    assert {"scale", "work_blocked", "workaround", "service_critical"} <= set(schema["required"])
+    assert order.index("service_critical") < order.index("priority")
+    card = LLMAnalysis.model_validate({**VALID_ANSWER, "scale": "department", "work_blocked": "fully"})
+    assert ("Масштаб", "отдел") in factor_rows(card) and ("Работа остановлена", "полностью") in factor_rows(card)

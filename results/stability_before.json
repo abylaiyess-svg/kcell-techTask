@@ -1,0 +1,166 @@
+{
+  "model": "gpt-4.1-mini",
+  "runs": 5,
+  "texts": {
+    "1": {
+      "priorities": [
+        "Medium",
+        "Medium",
+        "Medium",
+        "Medium",
+        "Medium"
+      ],
+      "categories": [
+        "Email / Outlook",
+        "Email / Outlook",
+        "Email / Outlook",
+        "Email / Outlook",
+        "Email / Outlook"
+      ]
+    },
+    "2": {
+      "priorities": [
+        "Medium",
+        "Medium",
+        "Medium",
+        "Medium",
+        "Medium"
+      ],
+      "categories": [
+        "Network / VPN",
+        "Network / VPN",
+        "Network / VPN",
+        "Network / VPN",
+        "Network / VPN"
+      ]
+    },
+    "3": {
+      "priorities": [
+        "High",
+        "High",
+        "High",
+        "High",
+        "High"
+      ],
+      "categories": [
+        "Active Directory / учётные записи",
+        "Active Directory / учётные записи",
+        "Active Directory / учётные записи",
+        "Active Directory / учётные записи",
+        "Active Directory / учётные записи"
+      ]
+    },
+    "4": {
+      "priorities": [
+        "Medium",
+        "Medium",
+        "Medium",
+        "Medium",
+        "Medium"
+      ],
+      "categories": [
+        "Microsoft 365 / Teams",
+        "Microsoft 365 / Teams",
+        "Microsoft 365 / Teams",
+        "Microsoft 365 / Teams",
+        "Microsoft 365 / Teams"
+      ]
+    },
+    "5": {
+      "priorities": [
+        "High",
+        "High",
+        "High",
+        "High",
+        "High"
+      ],
+      "categories": [
+        "IT Services / корпоративные системы",
+        "IT Services / корпоративные системы",
+        "IT Services / корпоративные системы",
+        "IT Services / корпоративные системы",
+        "IT Services / корпоративные системы"
+      ]
+    },
+    "П1": {
+      "priorities": [
+        "High",
+        "High",
+        "High",
+        "High",
+        "High"
+      ],
+      "categories": [
+        "Email / Outlook",
+        "Email / Outlook",
+        "Email / Outlook",
+        "Email / Outlook",
+        "Email / Outlook"
+      ]
+    },
+    "П2": {
+      "priorities": [
+        "Medium",
+        "Medium",
+        "Medium",
+        "Medium",
+        "Medium"
+      ],
+      "categories": [
+        "Workstation / рабочее место",
+        "Workstation / рабочее место",
+        "Workstation / рабочее место",
+        "Workstation / рабочее место",
+        "Workstation / рабочее место"
+      ]
+    },
+    "П3": {
+      "priorities": [
+        "High",
+        "Medium",
+        "High",
+        "High",
+        "High"
+      ],
+      "categories": [
+        "Network / VPN",
+        "Network / VPN",
+        "Network / VPN",
+        "Network / VPN",
+        "Network / VPN"
+      ]
+    },
+    "П4": {
+      "priorities": [
+        "Medium",
+        "Medium",
+        "High",
+        "Medium",
+        "Medium"
+      ],
+      "categories": [
+        "Network / VPN",
+        "Network / VPN",
+        "Network / VPN",
+        "Network / VPN",
+        "Network / VPN"
+      ]
+    },
+    "П5": {
+      "priorities": [
+        "High",
+        "High",
+        "High",
+        "High",
+        "High"
+      ],
+      "categories": [
+        "Workstation / рабочее место",
+        "Workstation / рабочее место",
+        "Workstation / рабочее место",
+        "Workstation / рабочее место",
+        "Workstation / рабочее место"
+      ]
+    }
+  }
+}
