@@ -372,6 +372,37 @@
         "Low"
       ],
       "note": ""
+    },
+    {
+      "id": 37,
+      "language": "kk",
+      "text": "Есептік жазбам бұғатталды, Windows жүйесіне кіре алмаймын.",
+      "category": "Active Directory / учётные записи",
+      "priorities": [
+        "High"
+      ],
+      "note": "добавлено в ТЗ №7 до прогона: казахских обращений было 7"
+    },
+    {
+      "id": 38,
+      "language": "kk",
+      "text": "Бүкіл кеңседе интернет жоқ, ешкім жұмыс істей алмайды.",
+      "category": "Network / VPN",
+      "priorities": [
+        "High",
+        "Critical"
+      ],
+      "note": "добавлено в ТЗ №7 до прогона; весь офис — High или Critical"
+    },
+    {
+      "id": 39,
+      "language": "kk",
+      "text": "Корпоративтік поштаға қолтаңбаны қалай қосуға болады?",
+      "category": "Email / Outlook",
+      "priorities": [
+        "Low"
+      ],
+      "note": "добавлено в ТЗ №7 до прогона"
     }
   ]
 }
