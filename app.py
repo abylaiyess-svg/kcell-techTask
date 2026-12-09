@@ -2,7 +2,7 @@
 
 import streamlit as st
 
-from helpdesk.analyzer import analyze_ticket, prepare_text
+from helpdesk.analyzer import MAX_LENGTH, analyze_ticket, prepare_text
 from helpdesk.errors import HelpDeskError
 from helpdesk.test_cases import TEST_CASES
 
@@ -14,39 +14,63 @@ PRIORITY_COLORS = {
 }
 
 st.set_page_config(page_title="AI HelpDesk Assistant", page_icon="🛠️")
+
+
+def reset_result() -> None:
+    """Сбрасывает карточку, предупреждение и ошибку: они относятся к прежнему тексту."""
+    st.session_state.current = None
+    st.session_state.error = None
+
+
+def use_example(text: str) -> None:
+    st.session_state.ticket_text = text
+    reset_result()
+
+
+st.session_state.setdefault("ticket_text", "")
+st.session_state.setdefault("current", None)  # {"card": TicketCard, "warning": str | None}
+st.session_state.setdefault("error", None)
+
 st.title("🛠️ AI HelpDesk Assistant")
 st.write(
     "Опишите проблему, и языковая модель подготовит карточку заявки: "
     "категорию, приоритет, группу назначения и первичные рекомендации."
 )
 
-if "ticket_text" not in st.session_state:
-    st.session_state.ticket_text = ""
-
 st.caption("Тестовые обращения:")
 columns = st.columns(len(TEST_CASES))
 for column, case in zip(columns, TEST_CASES):
-    if column.button(f"Пример {case['id']}", help=case["text"]):
-        st.session_state.ticket_text = case["text"]
+    column.button(
+        case["label"],
+        help=case["text"],
+        on_click=use_example,
+        args=(case["text"],),
+        width="stretch",
+    )
 
-text = st.text_area("Текст обращения", key="ticket_text", height=150)
+text = st.text_area("Текст обращения", key="ticket_text", height=150, on_change=reset_result)
+st.caption(f"{len(text)} / {MAX_LENGTH} символов")
 
-if st.button("Проанализировать", type="primary"):
+if st.button("Проанализировать", type="primary", disabled=not text.strip()):
+    reset_result()
     try:
         _, warning = prepare_text(text)
-        if warning:
-            st.warning(warning)
         with st.spinner("Модель анализирует обращение..."):
-            st.session_state.card = analyze_ticket(text)
+            card = analyze_ticket(text)
+        st.session_state.current = {"card": card, "warning": warning}
     except HelpDeskError as error:
-        st.session_state.pop("card", None)
-        st.error(str(error))
+        st.session_state.error = str(error)
     except Exception:
-        st.session_state.pop("card", None)
-        st.error("Непредвиденная ошибка при обращении к LLM. Попробуйте ещё раз.")
+        st.session_state.error = "Непредвиденная ошибка при обращении к LLM. Попробуйте ещё раз."
 
-card = st.session_state.get("card")
-if card:
+if st.session_state.error:
+    st.error(st.session_state.error)
+
+current = st.session_state.current
+if current:
+    card = current["card"]
+    if current["warning"]:
+        st.warning(current["warning"])
     st.divider()
     st.subheader("Карточка заявки")
     st.write(f"**{card.summary}**")

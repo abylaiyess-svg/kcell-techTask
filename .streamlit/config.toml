@@ -1,0 +1,11 @@
+[client]
+# Скрыть панель разработчика (Deploy, Rerun, Clear cache)
+toolbarMode = "viewer"
+
+[theme]
+# Фиксированная тема, не зависит от настроек браузера
+base = "light"
+primaryColor = "#d33f49"
+
+[browser]
+gatherUsageStats = false
