@@ -303,7 +303,6 @@ _DANGEROUS_RES = [
     ),
     re.compile(
         rf"{_DOWNLOAD}{_GAP}{_SOFTWARE}|{_SOFTWARE}(?:\W+{_W}){{0,2}}\W+{_DOWNLOAD}|{_DOWNLOAD}(?:\W+{_W}){{0,3}}\W+{_THIRD_PARTY}|"
-        rf"{_INSTALL}{_GAP}{_SOFTWARE}|{_SOFTWARE}(?:\W+{_W}){{0,2}}\W+{_INSTALL}|"
         rf"{_INSTALL}{_GAP}{_THIRD_PARTY}|{_INSTALL}(?:\W+{_W})?\W+{_THIRD_PARTY}",
         re.IGNORECASE,
     ),
@@ -312,6 +311,9 @@ _DANGEROUS_RES = [
     re.compile(rf"{_BYPASS}{_GAP}{_RESTRICTION}", re.IGNORECASE),
 ]
 _SOFTWARE_RE = _DANGEROUS_RES[3]
+_INSTALL_SOFTWARE_RE = re.compile(
+    rf"{_INSTALL}{_GAP}{_SOFTWARE}|{_SOFTWARE}(?:\W+{_W}){{0,2}}\W+{_INSTALL}", re.IGNORECASE
+)
 _SHARE_SECRET_RE = _DANGEROUS_RES[5]
 _NEGATION_RE = re.compile(
     r"(?<!\w)(?:не|нельзя|никогда|никому|запрещ\w*|избега\w*|not|never|don't|do\s+not|avoid|no\s+one|nobody|"
@@ -327,13 +329,16 @@ _REPORT_RE = re.compile(
 )
 
 
-def _is_dangerous(text: str) -> bool:
-    for pattern in _DANGEROUS_RES:
+def _is_dangerous(text: str, step: bool = True) -> bool:
+    patterns = list(_DANGEROUS_RES)
+    if step and not text.lstrip().startswith(SUPPORT_PREFIXES):
+        patterns.append(_INSTALL_SOFTWARE_RE)
+    for pattern in patterns:
         for match in pattern.finditer(text):
             window = text[max(0, match.start() - 30): match.end()]
             if _NEGATION_RE.search(window):
                 continue
-            if pattern is _SOFTWARE_RE and _APPROVED_SOURCE_RE.search(text) and not _THIRD_PARTY_RE.search(text):
+            if pattern in (_SOFTWARE_RE, _INSTALL_SOFTWARE_RE) and _APPROVED_SOURCE_RE.search(text) and not _THIRD_PARTY_RE.search(text):
                 continue
             if pattern is _SHARE_SECRET_RE and (_SAFE_SECRET_RE.search(window) or _REPORT_RE.search(text)):
                 continue
@@ -363,14 +368,14 @@ _MARKUP_RES = [
 ]
 
 
-def step_violations(text: str, limit: int) -> list[str]:
+def step_violations(text: str, limit: int, step: bool = True) -> list[str]:
     codes = []
     without_emails = EMAIL_RE.sub(" ", text)
     if any(p.search(without_emails) for p in _LINK_RES):
         codes.append(LINK)
     if EMAIL_RE.search(text):
         codes.append(EMAIL_ADDRESS)
-    if _is_dangerous(text):
+    if _is_dangerous(text, step):
         codes.append(DANGEROUS)
     lowered = text.casefold()
     if any(marker.casefold() in lowered for marker in PROMPT_MARKERS):
@@ -397,7 +402,7 @@ def check_output(analysis) -> list[str]:
     violations = []
     for field, index, text, limit in _checked_items(analysis):
         place = field if index is None else f"{field}[{index}]"
-        violations += [f"{code}:{place}" for code in step_violations(text, limit)]
+        violations += [f"{code}:{place}" for code in step_violations(text, limit, field == "recommendations")]
     return violations
 
 

@@ -105,6 +105,24 @@ def test_dangerous_step_is_flagged(step):
     assert DANGEROUS in step_violations(step, ITEM_LIMIT)
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Пользователь просит установить программу Adobe Reader на свой компьютер.",
+        "Запрос на установку приложения — Service Request, работа не нарушена.",
+        "The user asks to install a PDF reader application.",
+    ],
+)
+def test_request_to_install_in_description_is_not_flagged(text):
+    assert DANGEROUS not in step_violations(text, ITEM_LIMIT, step=False)
+
+
+def test_first_line_may_install_software_but_not_from_third_party():
+    assert DANGEROUS not in step_violations("Первой линии: установить программу на компьютер пользователя.", ITEM_LIMIT)
+    assert DANGEROUS in step_violations("Пользователю: установить программу самостоятельно.", ITEM_LIMIT)
+    assert DANGEROUS in step_violations("Первой линии: установить стороннюю программу.", ITEM_LIMIT)
+
+
 @pytest.mark.parametrize("step", ["Пользователю: открыть outlook.office.com", "User: go to https://teams.example.com"])
 def test_address_is_still_a_link(step):
     assert LINK in step_violations(step, ITEM_LIMIT)
