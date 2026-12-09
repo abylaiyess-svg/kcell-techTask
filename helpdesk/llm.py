@@ -16,7 +16,7 @@ from helpdesk.errors import (
     LLMConnectionError,
     LLMRateLimitError,
 )
-from helpdesk.schemas import LLMAnalysis
+from helpdesk.schemas import analysis_json_schema
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +41,7 @@ def strict_response_format() -> dict:
         "type": "json_schema",
         "json_schema": {
             "name": "LLMAnalysis",
-            "schema": LLMAnalysis.model_json_schema(),
+            "schema": analysis_json_schema(),
             "strict": True,
         },
     }
