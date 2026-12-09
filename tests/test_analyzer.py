@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from helpdesk.analyzer import analyze_ticket, prepare_text
 from helpdesk.errors import InputValidationError, LLMResponseError
+from helpdesk.llm import Completion
 from helpdesk.schemas import LLMAnalysis
 
 VALID_ANSWER = {
@@ -33,12 +34,16 @@ class FakeClient:
         self.answers = list(answers)
         self.calls: list[list[dict]] = []
 
-    def complete(self, messages: list[dict]) -> str:
+    def usage(self) -> dict:
+        return {}
+
+    def complete(self, messages: list[dict]) -> Completion:
+        usage = self.usage()
         self.calls.append(messages)
         answer = self.answers.pop(0)
         if isinstance(answer, Exception):
             raise answer
-        return answer
+        return Completion(answer, **usage)
 
 
 def test_valid_answer_becomes_ticket_card():
@@ -198,7 +203,7 @@ def test_format_400_switches_to_json_mode(caplog):
         [_bad_request("response_format json_schema is not supported by this model"), ok]
     )
     with caplog.at_level("WARNING"):
-        assert client.complete([{"role": "user", "content": "x"}]) == "{}"
+        assert client.complete([{"role": "user", "content": "x"}]).response_mode == "json_object"
     assert client.response_mode == "json_object"
     assert calls == ["json_schema", "json_object"]
     assert any(record.levelname == "WARNING" for record in caplog.records)
@@ -245,19 +250,20 @@ def test_temperature_400_retries_without_temperature(caplog):
 
     client.client.chat.completions.create = create
     with caplog.at_level("WARNING"):
-        assert client.complete([{"role": "user", "content": "x"}]) == "{}"
-        client.complete([{"role": "user", "content": "x"}])
+        assert client.complete([{"role": "user", "content": "x"}]).text == "{}"
+        result = client.complete([{"role": "user", "content": "x"}])
     assert seen == [True, False, False]
     assert client.send_temperature is False and client.response_mode == "json_schema"
-    assert client.last_usage == (100, 20)
+    assert (result.prompt_tokens, result.completion_tokens, result.response_mode) == (100, 20, "json_schema")
+    assert not hasattr(client, "last_usage")
     assert any("temperature" in record.getMessage() for record in caplog.records)
 
 
 def test_tokens_are_summed_over_attempts():
     class UsageClient(FakeClient):
-        def complete(self, messages):
-            self.last_usage = (1000, 200) if not self.calls else (1500, 250)
-            return super().complete(messages)
+        def usage(self):
+            return {"prompt_tokens": 1000, "completion_tokens": 200} if not self.calls else {
+                "prompt_tokens": 1500, "completion_tokens": 250}
 
     client = UsageClient("не JSON", json.dumps(VALID_ANSWER, ensure_ascii=False))
     card = analyze_ticket("Не работает подключение к VPN.", client=client)
@@ -309,11 +315,39 @@ def test_factors_are_required_in_schema_and_shown_in_words():
 
 def test_cached_tokens_are_summed_into_card():
     class CachedClient(FakeClient):
-        def complete(self, messages):
-            self.last_usage = (1000, 200)
-            self.last_cached = 0 if not self.calls else 768
-            return super().complete(messages)
+        def usage(self):
+            return {"prompt_tokens": 1000, "completion_tokens": 200, "cached_tokens": 0 if not self.calls else 768}
 
     client = CachedClient("не JSON", json.dumps(VALID_ANSWER, ensure_ascii=False))
     card = analyze_ticket("Не работает VPN.", client=client)
     assert card.attempts == 2 and card.prompt_tokens == 2000 and card.cached_tokens == 768
+
+
+def test_parallel_requests_keep_their_own_usage_and_mode():
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    barrier = threading.Barrier(2)
+    answer = json.dumps(VALID_ANSWER, ensure_ascii=False)
+    usages = {
+        "Не работает VPN у меня дома.": Completion(answer, 1111, 11, 100, "json_schema"),
+        "Не открывается Outlook с утра.": Completion(answer, 2222, 22, 200, "json_object"),
+    }
+
+    class SharedClient:
+        model = "fake-model"
+        response_mode = "json_schema"
+
+        def complete(self, messages):
+            barrier.wait(timeout=5)
+            text = next(t for t in usages if t in messages[-1]["content"])
+            return usages[text]
+
+    client = SharedClient()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        cards = dict(zip(usages, pool.map(lambda t: analyze_ticket(t, client=client), usages)))
+    for text, usage in usages.items():
+        card = cards[text]
+        assert (card.prompt_tokens, card.completion_tokens, card.cached_tokens) == (
+            usage.prompt_tokens, usage.completion_tokens, usage.cached_tokens)
+        assert card.response_mode == usage.response_mode

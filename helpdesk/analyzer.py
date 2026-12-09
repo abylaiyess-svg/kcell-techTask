@@ -38,6 +38,7 @@ class AnalysisRun:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     cached_tokens: int = 0
+    response_mode: str = "json_schema"
 
 
 def prepare_text(text: str) -> tuple[str, str | None]:
@@ -97,14 +98,15 @@ def run_analysis(text: str, client: LLMClient, clarifications: str | None = None
     language = detect_language(text)
     started = time.perf_counter()
     tokens = [0, 0, 0]
+    modes: list[str] = []
 
     def call(request_messages: list[dict]) -> str:
-        answer = client.complete(request_messages)
-        prompt, completion = getattr(client, "last_usage", (0, 0))
-        tokens[0] += prompt
-        tokens[1] += completion
-        tokens[2] += getattr(client, "last_cached", 0) or 0
-        return answer
+        result = client.complete(request_messages)
+        tokens[0] += result.prompt_tokens
+        tokens[1] += result.completion_tokens
+        tokens[2] += result.cached_tokens
+        modes.append(result.response_mode)
+        return result.text
 
     raw = call(messages)
     attempts = 1
@@ -170,6 +172,7 @@ def run_analysis(text: str, client: LLMClient, clarifications: str | None = None
         prompt_tokens=tokens[0],
         completion_tokens=tokens[1],
         cached_tokens=tokens[2],
+        response_mode=modes[-1],
     )
 
 
@@ -198,7 +201,7 @@ def build_card(
         original_text=original_text,
         clarifications=clarifications,
         model=client.model,
-        response_mode=client.response_mode,
+        response_mode=run.response_mode,
         latency_ms=run.latency_ms,
         attempts=run.attempts,
         masked_data=masked_types(original_text, clarifications),
